@@ -11,6 +11,7 @@ import { Lobby } from '../components/online/Lobby';
 import { CluePhase } from '../components/online/CluePhase';
 import { VotingPhase } from '../components/online/VotingPhase';
 import { Results } from '../components/online/Results';
+import { useCategories } from '../hooks/useCategories';
 import { S, inputStyle, primaryBtn } from '../online/style';
 
 interface Props {
@@ -75,6 +76,9 @@ export function RoomScreen({ user }: Props) {
 
   const isMember = !!room?.players[user.uid];
   const isHost = room?.hostUid === user.uid;
+  // Loaded once for the whole room (not per lobby visit), so the host can
+  // restart instantly. Only the host deals, so only the host fetches.
+  const categories = useCategories(isHost ? user : undefined);
 
   const handleJoin = async () => {
     if (!name.trim()) return;
@@ -104,16 +108,19 @@ export function RoomScreen({ user }: Props) {
   };
 
   const header = (
-    <div className="flex items-center gap-3 px-5 safe-top pt-4 pb-4" style={{ borderBottom: `1px solid ${S.border}` }}>
+    <div
+      className="flex items-center gap-3 px-4 pb-2.5 flex-shrink-0"
+      style={{ borderBottom: `1px solid ${S.border}`, paddingTop: 'max(env(safe-area-inset-top), 10px)' }}
+    >
       <button
         onClick={handleLeave}
-        className="w-10 h-10 rounded-xl flex items-center justify-center btn-press"
+        className="w-9 h-9 rounded-xl flex items-center justify-center online-btn"
         style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.dim }}
         aria-label="Leave room"
       >
         <ArrowLeft size={18} />
       </button>
-      <h1 style={{ fontFamily: S.anton, color: S.ink, letterSpacing: '0.05em', fontSize: '20px' }}>
+      <h1 style={{ fontFamily: S.anton, color: S.ink, letterSpacing: '0.05em', fontSize: '18px' }}>
         ROOM {code}
       </h1>
       {room && (
@@ -151,7 +158,7 @@ export function RoomScreen({ user }: Props) {
         <p style={{ color: S.dim, fontFamily: S.mono, fontSize: '12px' }} className="text-center">
           CHECK THE CODE, OR ASK THE HOST FOR A NEW ONE
         </p>
-        <button onClick={() => navigate('/online')} className="w-full py-4 rounded-2xl btn-press" style={primaryBtn(true)}>
+        <button onClick={() => navigate('/online')} className="w-full py-4 rounded-2xl online-btn" style={primaryBtn(true)}>
           BACK
         </button>
       </>,
@@ -188,7 +195,7 @@ export function RoomScreen({ user }: Props) {
         <button
           onClick={handleJoin}
           disabled={!name.trim() || joining}
-          className="w-full py-4 rounded-2xl btn-press flex items-center justify-center gap-2 disabled:opacity-40"
+          className="w-full py-4 rounded-2xl online-btn flex items-center justify-center gap-2 disabled:opacity-40"
           style={primaryBtn(!!name.trim())}
         >
           <LogIn size={18} /> {joining ? 'JOINING…' : 'JOIN'}
@@ -199,12 +206,13 @@ export function RoomScreen({ user }: Props) {
   }
 
   return (
-    <div className="h-dvh flex flex-col" style={{ background: S.bg }}>
+    <div className="h-dvh flex flex-col overflow-hidden" style={{ background: S.bg }}>
       {header}
-      {room.status === 'lobby' && <Lobby room={room} user={user} />}
+      {room.status === 'lobby' && <Lobby room={room} user={user} categories={categories} />}
       {room.status === 'clues' && <CluePhase room={room} myUid={user.uid} secret={secret} />}
       {room.status === 'voting' && <VotingPhase room={room} myUid={user.uid} secret={secret} />}
-      {room.status === 'results' && <Results room={room} myUid={user.uid} />}
+      {/* keyed per game so each game's reveal plays fresh */}
+      {room.status === 'results' && <Results key={room.gameNo} room={room} myUid={user.uid} />}
     </div>
   );
 }

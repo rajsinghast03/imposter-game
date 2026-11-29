@@ -55,10 +55,10 @@ export function OnlineHomeScreen({ user }: Props) {
 
   return (
     <div className="min-h-dvh flex flex-col" style={{ background: S.bg }}>
-      <div className="flex items-center gap-3 px-5 safe-top pt-4 pb-4" style={{ borderBottom: `1px solid ${S.border}` }}>
+      <div className="flex items-center gap-3 px-4 pb-2.5" style={{ borderBottom: `1px solid ${S.border}`, paddingTop: 'max(env(safe-area-inset-top), 10px)' }}>
         <button
           onClick={() => navigate('/')}
-          className="w-10 h-10 rounded-xl flex items-center justify-center btn-press"
+          className="w-10 h-10 rounded-xl flex items-center justify-center online-btn"
           style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.dim }}
           aria-label="Back"
         >
@@ -90,7 +90,7 @@ export function OnlineHomeScreen({ user }: Props) {
           <button
             onClick={handleCreate}
             disabled={!nameOk || busy !== null}
-            className="w-full py-4 rounded-2xl btn-press flex items-center justify-center gap-2 disabled:opacity-40"
+            className="w-full py-4 rounded-2xl online-btn flex items-center justify-center gap-2 disabled:opacity-40"
             style={primaryBtn(nameOk)}
           >
             <Plus size={18} /> {busy === 'create' ? 'CREATING…' : 'CREATE ROOM'}
@@ -113,7 +113,7 @@ export function OnlineHomeScreen({ user }: Props) {
             <button
               onClick={handleJoin}
               disabled={!nameOk || code.length !== 5 || busy !== null}
-              className="px-5 rounded-xl btn-press flex items-center gap-2 disabled:opacity-40"
+              className="px-5 rounded-xl online-btn flex items-center gap-2 disabled:opacity-40"
               style={secondaryBtn}
             >
               <LogIn size={16} /> {busy === 'join' ? '…' : 'JOIN'}

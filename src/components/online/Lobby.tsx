@@ -1,76 +1,79 @@
 import { useState } from 'react';
 import type { User } from 'firebase/auth';
-import { Crown, Copy, Check, Share2, X, Play, Minus, Plus } from 'lucide-react';
+import { Crown, Copy, Check, Share2, X, Play, Minus, Plus, ChevronRight, LayoutGrid, SlidersHorizontal } from 'lucide-react';
 import type { Room, OnlineSettings } from '../../online/types';
+import type { Category } from '../../game/types';
 import { MAX_PLAYERS, DEFAULT_CLUE_SECONDS } from '../../online/types';
 import { startGame, kickPlayer, updateRoomSettings } from '../../online/roomRepo';
 import { saveOnlineSettings } from '../../online/settings';
-import { useCategories } from '../../hooks/useCategories';
 import { CategoryPicker } from '../CategoryPicker';
 import { Toggle } from '../ui/Toggle';
+import { Modal } from '../ui/Modal';
 import { S, sectionTitle, primaryBtn } from '../../online/style';
 
 interface Props {
   room: Room;
   user: User;
+  /** Host's categories, loaded once per room by the parent (so restarts are instant). */
+  categories: { official: Category[]; custom: Category[]; loading: boolean };
 }
 
 const TIMER_OPTIONS = [0, 30, 45, 60, 90, 120]; // 0 = off
 
-const stepBtn = { background: S.surface, border: `1px solid ${S.border}`, color: S.ink };
-
-function Stepper({ label, sub, value, min, max, onChange, display }: {
-  label: string; sub: string; value: number; min: number; max: number; onChange: (v: number) => void;
-  display?: string;
+function Stepper({ label, value, display, canDec, canInc, onDec, onInc }: {
+  label: string; value: number; display?: string; canDec: boolean; canInc: boolean; onDec: () => void; onInc: () => void;
 }) {
+  const btn = 'w-9 h-9 rounded-xl flex items-center justify-center online-btn disabled:opacity-30';
+  const btnStyle = { background: S.surface, border: `1px solid ${S.border}`, color: S.ink };
   return (
-    <div className="flex items-center justify-between py-2">
-      <div>
-        <div className="text-sm font-medium" style={{ color: S.ink, fontFamily: S.inter }}>{label}</div>
-        <div className="text-xs mt-0.5" style={{ color: S.fade, fontFamily: S.mono }}>{sub}</div>
-      </div>
-      <div className="flex items-center gap-3">
-        <button
-          onClick={() => onChange(Math.max(min, value - 1))}
-          disabled={value <= min}
-          className="w-10 h-10 rounded-xl flex items-center justify-center btn-press disabled:opacity-40"
-          style={stepBtn}
-          aria-label={`Decrease ${label}`}
-        >
-          <Minus size={16} />
-        </button>
-        <span style={{ color: S.lemon, fontFamily: S.anton, fontSize: display ? '20px' : '24px', minWidth: display ? '44px' : '24px', textAlign: 'center' }}>
-          {display ?? value}
-        </span>
-        <button
-          onClick={() => onChange(Math.min(max, value + 1))}
-          disabled={value >= max}
-          className="w-10 h-10 rounded-xl flex items-center justify-center btn-press disabled:opacity-40"
-          style={stepBtn}
-          aria-label={`Increase ${label}`}
-        >
-          <Plus size={16} />
-        </button>
+    <div className="flex items-center justify-between py-1.5">
+      <span style={{ color: S.ink, fontFamily: S.inter, fontSize: '14px', fontWeight: 500 }}>{label}</span>
+      <div className="flex items-center gap-2">
+        <button onClick={onDec} disabled={!canDec} className={btn} style={btnStyle} aria-label={`Decrease ${label}`}><Minus size={15} /></button>
+        <span style={{ color: S.lemon, fontFamily: S.anton, fontSize: '19px', minWidth: '46px', textAlign: 'center' }}>{display ?? value}</span>
+        <button onClick={onInc} disabled={!canInc} className={btn} style={btnStyle} aria-label={`Increase ${label}`}><Plus size={15} /></button>
       </div>
     </div>
   );
 }
 
-export function Lobby({ room, user }: Props) {
+function RowButton({ icon, label, value, onClick }: { icon: React.ReactNode; label: string; value: string; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="w-full flex items-center gap-2.5 py-2 online-btn">
+      <span style={{ color: S.lemon }}>{icon}</span>
+      <span style={{ color: S.ink, fontFamily: S.inter, fontSize: '14px', fontWeight: 500 }}>{label}</span>
+      <span className="ml-auto truncate" style={{ color: S.dim, fontFamily: S.mono, fontSize: '11px' }}>{value}</span>
+      <ChevronRight size={16} style={{ color: S.fade }} />
+    </button>
+  );
+}
+
+export function Lobby({ room, user, categories }: Props) {
   const isHost = room.hostUid === user.uid;
-  // Only the host deals, so only the host needs the category list.
-  const { official, custom, loading } = useCategories(isHost ? user : undefined);
+  const { official, custom, loading } = categories;
   const [copied, setCopied] = useState(false);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<'categories' | 'options' | null>(null);
 
   const players = Object.entries(room.players).sort((a, b) => a[1].joinedAt - b[1].joinedAt);
   const s = room.settings;
   const timerSecs = s.clueSeconds ?? DEFAULT_CLUE_SECONDS;
   const timerIdx = Math.max(0, TIMER_OPTIONS.indexOf(timerSecs));
   const maxImposters = Math.max(1, Math.floor((players.length - 1) / 2));
-  const canStart = players.length >= 3 && s.categoryIds.length > 0;
+  const imposters = Math.min(s.imposterCount, maxImposters);
+  const selectedPool = [...official, ...custom].filter((c) => s.categoryIds.includes(c.id));
+  // Only startable once the categories have actually loaded — starting with an
+  // empty list used to fail silently on a quick restart.
+  const canStart = players.length >= 3 && !loading && selectedPool.length > 0;
   const inviteUrl = `${window.location.origin}/room/${room.code}`;
+  const canShare = typeof navigator.share === 'function';
+
+  const optionsSummary = [
+    s.imposterSeesCategory && 'category',
+    s.imposterSeesHint && 'hint',
+    s.impostersSeeEachOther && 'see each other',
+  ].filter(Boolean).join(', ') || 'no clues';
 
   const setSettings = (patch: Partial<OnlineSettings>) => {
     const next = { ...s, ...patch };
@@ -80,7 +83,7 @@ export function Lobby({ room, user }: Props) {
 
   const share = async () => {
     const text = `Join my Impostor game! Room code: ${room.code}`;
-    if (navigator.share) {
+    if (canShare) {
       try {
         await navigator.share({ title: 'Impostor', text, url: inviteUrl });
         return;
@@ -101,8 +104,7 @@ export function Lobby({ room, user }: Props) {
     setStarting(true);
     setError(null);
     try {
-      const all = [...official, ...custom];
-      await startGame(room, all.filter((c) => s.categoryIds.includes(c.id)));
+      await startGame(room, selectedPool);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -110,167 +112,185 @@ export function Lobby({ room, user }: Props) {
     }
   };
 
+  const startLabel = starting ? 'DEALING…'
+    : players.length < 3 ? `WAITING FOR PLAYERS (${players.length}/3)`
+    : loading ? 'LOADING CATEGORIES…'
+    : selectedPool.length === 0 ? 'PICK A CATEGORY'
+    : null;
+
   return (
     <>
-      <div className="flex-1 overflow-y-auto scroll-hidden px-4 py-4 space-y-4 max-w-md w-full mx-auto">
+      <div className="flex-1 min-h-0 overflow-y-auto online-scroll px-4 py-3 space-y-3 max-w-md w-full mx-auto">
         {/* Room code */}
-        <section className="rounded-2xl p-5 text-center" style={{ background: S.card, border: '1px solid rgba(245,213,71,0.25)' }}>
-          <p style={{ color: S.fade, fontFamily: S.mono, fontSize: '10px', letterSpacing: '0.14em' }}>ROOM CODE</p>
-          <p className="text-lemon-glow my-1" style={{ fontFamily: S.anton, fontSize: '48px', letterSpacing: '0.18em' }}>
-            {room.code}
-          </p>
+        <section
+          className="rounded-2xl px-4 py-3 flex items-center gap-3"
+          style={{ background: S.card, border: '1px solid rgba(245,213,71,0.25)' }}
+        >
+          <div className="min-w-0">
+            <p style={{ color: S.fade, fontFamily: S.mono, fontSize: '10px', letterSpacing: '0.14em' }}>ROOM CODE</p>
+            <p className="text-lemon-glow" style={{ fontFamily: S.anton, fontSize: '34px', letterSpacing: '0.16em', lineHeight: 1.05 }}>
+              {room.code}
+            </p>
+          </div>
           <button
             onClick={share}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl btn-press"
-            style={{ background: S.surface, border: '1px solid rgba(245,213,71,0.25)', color: S.lemon, fontFamily: S.mono, fontSize: '12px' }}
+            className="ml-auto flex items-center gap-1.5 px-3 py-2.5 rounded-xl online-btn flex-shrink-0"
+            style={{ background: S.lemon, color: '#14141A', fontFamily: S.mono, fontSize: '12px', fontWeight: 700 }}
           >
-            {copied ? <><Check size={14} /> COPIED</> : typeof navigator.share === 'function' ? <><Share2 size={14} /> INVITE FRIENDS</> : <><Copy size={14} /> COPY INVITE LINK</>}
+            {copied ? <><Check size={14} /> COPIED</> : canShare ? <><Share2 size={14} /> INVITE</> : <><Copy size={14} /> COPY LINK</>}
           </button>
         </section>
 
         {/* Players */}
-        <section className="rounded-2xl p-4" style={{ background: S.card, border: `1px solid ${S.border}` }}>
-          <div className="flex items-center gap-2 mb-3">
+        <section className="rounded-2xl p-3.5" style={{ background: S.card, border: `1px solid ${S.border}` }}>
+          <div className="flex items-center mb-2.5">
             <h2 style={sectionTitle}>PLAYERS</h2>
-            <span className="ml-auto rounded-full px-2 py-0.5 text-xs" style={{ background: 'rgba(245,213,71,0.10)', color: S.lemon, fontFamily: S.mono }}>
+            <span className="ml-auto rounded-full px-2 py-0.5" style={{ background: 'rgba(245,213,71,0.10)', color: S.lemon, fontFamily: S.mono, fontSize: '11px' }}>
               {players.length}/{MAX_PLAYERS}
             </span>
           </div>
-          <div className="space-y-2">
+          <div className="flex flex-wrap gap-2">
             {players.map(([uid, p]) => (
-              <div key={uid} className="flex items-center gap-3 rounded-xl px-3 py-2.5" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-                <div
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
-                  style={{ background: 'rgba(245,213,71,0.08)', color: S.lemon, fontFamily: S.mono }}
+              <div
+                key={uid}
+                className="flex items-center gap-1.5 rounded-full pl-1 pr-2.5 py-1 anim-rise"
+                style={{ background: S.surface, border: `1px solid ${uid === user.uid ? 'rgba(245,213,71,0.40)' : S.border}` }}
+              >
+                <span
+                  className="w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold"
+                  style={{ background: 'rgba(245,213,71,0.10)', color: S.lemon, fontFamily: S.mono }}
                 >
                   {p.name[0]?.toUpperCase() ?? '?'}
-                </div>
-                <span className="flex-1 truncate" style={{ color: S.ink, fontFamily: S.inter, fontWeight: 600 }}>
-                  {p.name}{uid === user.uid && <span style={{ color: S.fade, fontWeight: 400 }}> (you)</span>}
                 </span>
-                {uid === room.hostUid && <Crown size={15} style={{ color: S.lemon }} aria-label="Host" />}
+                <span style={{ color: S.ink, fontFamily: S.inter, fontSize: '14px', fontWeight: 600 }}>{p.name}</span>
+                {uid === room.hostUid && <Crown size={13} style={{ color: S.lemon }} aria-label="Host" />}
                 {isHost && uid !== user.uid && (
                   <button
                     onClick={() => kickPlayer(room.code, uid).catch((e) => setError((e as Error).message))}
-                    className="p-1.5 rounded-lg btn-press"
+                    className="-mr-1 p-0.5 rounded-full"
                     style={{ color: S.fade }}
                     aria-label={`Remove ${p.name}`}
                   >
-                    <X size={15} />
+                    <X size={14} />
                   </button>
                 )}
               </div>
             ))}
           </div>
           {players.length < 3 && (
-            <p className="mt-3 text-center" style={{ color: S.fade, fontFamily: S.mono, fontSize: '11px' }}>
-              WAITING FOR AT LEAST 3 PLAYERS…
+            <p className="mt-2.5" style={{ color: S.fade, fontFamily: S.mono, fontSize: '11px' }}>
+              NEED AT LEAST 3 — SHARE THE CODE!
             </p>
           )}
         </section>
 
         {isHost ? (
-          <>
-            <section className="rounded-2xl p-4" style={{ background: S.card, border: `1px solid ${S.border}` }}>
-              <h2 style={sectionTitle} className="mb-3">CATEGORY</h2>
-              {loading ? (
-                <p style={{ color: S.dim, fontFamily: S.mono, fontSize: '12px' }}>LOADING…</p>
-              ) : (
-                <CategoryPicker
-                  official={official}
-                  custom={custom}
-                  selectedIds={s.categoryIds}
-                  user={user}
-                  onToggle={(id) => setSettings({
-                    categoryIds: s.categoryIds.includes(id) ? s.categoryIds.filter((x) => x !== id) : [...s.categoryIds, id],
-                  })}
-                  onSetIds={(ids) => setSettings({ categoryIds: ids })}
-                />
-              )}
-            </section>
-
-            <section className="rounded-2xl p-4" style={{ background: S.card, border: `1px solid ${S.border}` }}>
-              <h2 style={sectionTitle} className="mb-2">SETTINGS</h2>
-              <Stepper
-                label="Impostors"
-                sub={`MAX ${maxImposters} FOR ${players.length} PLAYERS`}
-                value={Math.min(s.imposterCount, maxImposters)}
-                min={1}
-                max={maxImposters}
-                onChange={(v) => setSettings({ imposterCount: v })}
-              />
-              <Stepper
-                label="Clue rounds"
-                sub="CLUES EACH PLAYER GIVES BEFORE VOTING"
-                value={s.clueRounds}
-                min={1}
-                max={3}
-                onChange={(v) => setSettings({ clueRounds: v })}
-              />
-              <Stepper
-                label="Turn timer"
-                sub={timerSecs === 0 ? 'OFF — NO TIME LIMIT' : 'SECONDS TO TYPE EACH CLUE'}
-                value={timerIdx}
-                display={timerSecs === 0 ? 'OFF' : `${timerSecs}s`}
-                min={0}
-                max={TIMER_OPTIONS.length - 1}
-                onChange={(i) => setSettings({ clueSeconds: TIMER_OPTIONS[i] })}
-              />
-              <div style={{ borderTop: `1px solid ${S.border}` }} className="pt-1">
-                <Toggle
-                  label="Impostor sees category"
-                  description="Gives impostor a category clue"
-                  checked={s.imposterSeesCategory}
-                  onChange={(v) => setSettings({ imposterSeesCategory: v })}
-                />
-                <Toggle
-                  label="Impostor sees hint word"
-                  description="Shows a related hint word to the impostor"
-                  checked={s.imposterSeesHint}
-                  onChange={(v) => setSettings({ imposterSeesHint: v })}
-                />
-                <Toggle
-                  label="Impostors see each other"
-                  description="Only relevant with multiple impostors"
-                  checked={s.impostersSeeEachOther}
-                  onChange={(v) => setSettings({ impostersSeeEachOther: v })}
-                />
-              </div>
-            </section>
-          </>
+          <section className="rounded-2xl px-3.5 py-2" style={{ background: S.card, border: `1px solid ${S.border}` }}>
+            <RowButton
+              icon={<LayoutGrid size={16} />}
+              label="Categories"
+              value={loading ? 'loading…' : s.categoryIds.length === 0 ? 'none picked' : `${s.categoryIds.length} selected`}
+              onClick={() => setSheet('categories')}
+            />
+            <div style={{ borderTop: `1px solid ${S.border}` }} />
+            <Stepper
+              label="Impostors"
+              value={imposters}
+              canDec={imposters > 1}
+              canInc={imposters < maxImposters}
+              onDec={() => setSettings({ imposterCount: imposters - 1 })}
+              onInc={() => setSettings({ imposterCount: imposters + 1 })}
+            />
+            <Stepper
+              label="Time per clue"
+              value={timerSecs}
+              display={timerSecs === 0 ? 'OFF' : `${timerSecs}s`}
+              canDec={timerIdx > 0}
+              canInc={timerIdx < TIMER_OPTIONS.length - 1}
+              onDec={() => setSettings({ clueSeconds: TIMER_OPTIONS[timerIdx - 1] })}
+              onInc={() => setSettings({ clueSeconds: TIMER_OPTIONS[timerIdx + 1] })}
+            />
+            <div style={{ borderTop: `1px solid ${S.border}` }} />
+            <RowButton
+              icon={<SlidersHorizontal size={16} />}
+              label="Impostor help"
+              value={optionsSummary}
+              onClick={() => setSheet('options')}
+            />
+          </section>
         ) : (
-          <section className="rounded-2xl p-4 space-y-2" style={{ background: S.card, border: `1px solid ${S.border}` }}>
-            <h2 style={sectionTitle}>HOW IT WORKS</h2>
-            <ol className="space-y-1.5 list-decimal list-inside" style={{ color: S.dim, fontFamily: S.inter, fontSize: '14px' }}>
+          <section className="rounded-2xl p-3.5" style={{ background: S.card, border: `1px solid ${S.border}` }}>
+            <h2 style={sectionTitle} className="mb-1.5">HOW TO PLAY</h2>
+            <ol className="space-y-1 list-decimal list-inside" style={{ color: S.dim, fontFamily: S.inter, fontSize: '13px', lineHeight: 1.4 }}>
               <li>Everyone gets the secret word — except the impostor.</li>
-              <li>Take turns typing a clue about the word{timerSecs > 0 ? ` — you get ${timerSecs} seconds` : ''}. Don't make it too obvious!</li>
-              <li>After {s.clueRounds === 1 ? 'one round' : `${s.clueRounds} rounds`}, everyone votes for who they think the impostor is.</li>
-              <li>Catch the impostor and players win. Pick wrong (or tie) and the impostor wins.</li>
+              <li>Take turns typing one clue{timerSecs > 0 ? ` (${timerSecs}s each)` : ''}. Not too obvious!</li>
+              <li>Vote for who you think the impostor is.</li>
+              <li>Catch them and players win. Miss (or tie) and the impostor wins.</li>
             </ol>
-            <p className="pt-1" style={{ color: S.fade, fontFamily: S.mono, fontSize: '11px' }}>
-              {s.imposterCount} IMPOSTOR{s.imposterCount > 1 ? 'S' : ''} · {s.categoryIds.length} CATEGOR{s.categoryIds.length === 1 ? 'Y' : 'IES'} · WAITING FOR HOST TO START
+            <p className="mt-2 flex items-center gap-2" style={{ color: S.lemon, fontFamily: S.mono, fontSize: '11px' }}>
+              <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: S.lemon }} />
+              WAITING FOR HOST TO START…
             </p>
           </section>
         )}
-
-        {error && <p className="text-center" style={{ color: S.red, fontFamily: S.mono, fontSize: '12px' }}>{error}</p>}
-        <div className="pb-2" />
       </div>
 
       {isHost && (
-        <div className="px-4 py-4 safe-bottom" style={{ borderTop: `1px solid ${S.border}`, background: `${S.bg}dd`, backdropFilter: 'blur(8px)' }}>
-          <button
-            onClick={handleStart}
-            disabled={!canStart || starting}
-            className="w-full max-w-md mx-auto py-4 px-6 rounded-2xl btn-press flex items-center justify-center gap-2 disabled:opacity-40"
-            style={primaryBtn(canStart)}
-          >
-            {starting ? 'DEALING…' : canStart ? (
-              <><Play size={18} fill="#14141A" /> START GAME — {players.length} PLAYERS</>
-            ) : players.length < 3 ? 'NEED AT LEAST 3 PLAYERS' : 'PICK AT LEAST 1 CATEGORY'}
-          </button>
+        <div className="px-4 pt-2 pb-4" style={{ borderTop: `1px solid ${S.border}`, background: S.bg }}>
+          <div className="max-w-md mx-auto">
+            {error && <p className="mb-2 text-center" style={{ color: S.red, fontFamily: S.mono, fontSize: '12px' }}>{error}</p>}
+            <button
+              onClick={handleStart}
+              disabled={!canStart || starting}
+              className="w-full py-3.5 px-6 rounded-2xl online-btn flex items-center justify-center gap-2 disabled:opacity-50"
+              style={primaryBtn(canStart && !starting)}
+            >
+              {startLabel ?? <><Play size={18} fill="#14141A" /> START GAME — {players.length} PLAYERS</>}
+            </button>
+          </div>
         </div>
       )}
+      {!isHost && error && (
+        <p className="px-4 pb-3 text-center" style={{ color: S.red, fontFamily: S.mono, fontSize: '12px' }}>{error}</p>
+      )}
+
+      <Modal open={sheet === 'categories'} onClose={() => setSheet(null)} title="Categories">
+        <div className="max-h-[60dvh] overflow-y-auto online-scroll">
+          <CategoryPicker
+            official={official}
+            custom={custom}
+            selectedIds={s.categoryIds}
+            user={user}
+            onToggle={(id) => setSettings({
+              categoryIds: s.categoryIds.includes(id) ? s.categoryIds.filter((x) => x !== id) : [...s.categoryIds, id],
+            })}
+            onSetIds={(ids) => setSettings({ categoryIds: ids })}
+          />
+        </div>
+        <button onClick={() => setSheet(null)} className="w-full mt-4 py-3 rounded-2xl online-btn" style={primaryBtn(true)}>DONE</button>
+      </Modal>
+
+      <Modal open={sheet === 'options'} onClose={() => setSheet(null)} title="Impostor help">
+        <Toggle
+          label="Impostor sees category"
+          description="Gives impostor a category clue"
+          checked={s.imposterSeesCategory}
+          onChange={(v) => setSettings({ imposterSeesCategory: v })}
+        />
+        <Toggle
+          label="Impostor sees hint word"
+          description="Shows a related hint word to the impostor"
+          checked={s.imposterSeesHint}
+          onChange={(v) => setSettings({ imposterSeesHint: v })}
+        />
+        <Toggle
+          label="Impostors see each other"
+          description="Only relevant with multiple impostors"
+          checked={s.impostersSeeEachOther}
+          onChange={(v) => setSettings({ impostersSeeEachOther: v })}
+        />
+        <button onClick={() => setSheet(null)} className="w-full mt-4 py-3 rounded-2xl online-btn" style={primaryBtn(true)}>DONE</button>
+      </Modal>
     </>
   );
 }

@@ -28,6 +28,7 @@ export const inputStyle = {
   border: `1px solid ${S.border}`,
   color: S.ink,
   fontFamily: S.inter,
+  fontSize: '16px', // below 16px iOS Safari zooms the page on focus
 } as const;
 
 export const primaryBtn = (enabled: boolean) =>

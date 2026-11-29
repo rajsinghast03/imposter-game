@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { Send, SkipForward } from 'lucide-react';
 import type { Room, PlayerSecret } from '../../online/types';
-import { currentTurnUid, currentClueRound, playerName, turnDeadlineMs, clueSeconds, MAX_CLUE_LENGTH } from '../../online/types';
-import { useCountdown } from '../../online/useCountdown';
-import { TurnTimer } from './TurnTimer';
+import { currentTurnUid, playerName, turnDeadlineMs, clueSeconds, MAX_CLUE_LENGTH } from '../../online/types';
 import { submitClue, skipTurn } from '../../online/roomRepo';
-import { SecretCard } from './SecretCard';
+import { useCountdown } from '../../online/useCountdown';
+import { RoleBanner } from './RoleBanner';
 import { ClueFeed } from './ClueFeed';
+import { TurnTimer } from './TurnTimer';
 import { S, inputStyle } from '../../online/style';
 
 interface Props {
@@ -47,20 +47,39 @@ export function CluePhase({ room, myUid, secret }: Props) {
 
   return (
     <>
-      <div className="flex-1 overflow-y-auto scroll-hidden px-4 py-4 space-y-4 max-w-md w-full mx-auto">
-        {inGame && <SecretCard secret={secret} />}
+      <div className="px-4 pt-3 max-w-md w-full mx-auto space-y-2.5">
+        {inGame && <RoleBanner secret={secret} />}
 
-        <div className="flex items-center">
-          <p style={{ color: S.lemon, fontFamily: S.bebas, letterSpacing: '0.08em', fontSize: '16px' }}>CLUES</p>
-          <p className="ml-auto" style={{ color: S.fade, fontFamily: S.mono, fontSize: '11px' }}>
-            ROUND {currentClueRound(room)}/{room.settings.clueRounds}
-          </p>
+        {/* Turn order: who's done, who's up, who's next */}
+        <div className="flex items-center gap-1.5 overflow-x-auto online-scroll pb-0.5">
+          {room.order.map((uid, i) => {
+            const done = i < room.clues.length;
+            const now = uid === turnUid;
+            return (
+              <span
+                key={uid}
+                className="flex-shrink-0 rounded-full px-2.5 py-1"
+                style={{
+                  fontFamily: S.mono,
+                  fontSize: '11px',
+                  background: now ? S.lemon : done ? 'rgba(245,213,71,0.08)' : S.surface,
+                  color: now ? '#14141A' : done ? S.dim : S.fade,
+                  border: `1px solid ${now ? S.lemon : S.border}`,
+                  fontWeight: now ? 700 : 400,
+                }}
+              >
+                {done ? '✓ ' : ''}{uid === myUid ? 'YOU' : playerName(room, uid).toUpperCase()}
+              </span>
+            );
+          })}
         </div>
+      </div>
 
+      <div className="flex-1 min-h-0 overflow-y-auto online-scroll px-4 py-2.5 max-w-md w-full mx-auto">
         <ClueFeed room={room} myUid={myUid} msLeft={msLeft} />
       </div>
 
-      <div className="px-4 py-3 safe-bottom" style={{ borderTop: `1px solid ${S.border}`, background: `${S.bg}ee`, backdropFilter: 'blur(8px)' }}>
+      <div className="px-4 pt-2.5 pb-4" style={{ borderTop: `1px solid ${S.border}`, background: S.bg }}>
         <div className="max-w-md mx-auto space-y-2">
           {msLeft !== null && turnUid && <TurnTimer msLeft={msLeft} totalSeconds={clueSeconds(room)} />}
           {error && <p style={{ color: S.red, fontFamily: S.mono, fontSize: '11px' }}>{error}</p>}
@@ -72,15 +91,17 @@ export function CluePhase({ room, myUid, secret }: Props) {
                 onChange={(e) => setText(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && send()}
                 maxLength={MAX_CLUE_LENGTH}
+                enterKeyHint="send"
                 placeholder={msLeft === 0 ? 'Time up — sending…' : 'A word or sentence about the secret…'}
                 disabled={msLeft === 0 && !text.trim()}
                 className="flex-1 min-w-0 rounded-xl px-4 py-3 focus:outline-none"
-                style={{ ...inputStyle, border: '1px solid rgba(245,213,71,0.40)' }}
+                // 16px stops iOS Safari from zooming the page when the input is focused.
+                style={{ ...inputStyle, fontSize: '16px', border: '1px solid rgba(245,213,71,0.40)' }}
               />
               <button
                 onClick={send}
                 disabled={!text.trim() || sending}
-                className="w-12 rounded-xl flex items-center justify-center btn-press disabled:opacity-40"
+                className="w-12 rounded-xl flex items-center justify-center online-btn disabled:opacity-40"
                 style={{ background: S.lemon, color: '#14141A' }}
                 aria-label="Send clue"
               >
@@ -88,14 +109,14 @@ export function CluePhase({ room, myUid, secret }: Props) {
               </button>
             </div>
           ) : (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 min-h-[44px]">
               <p className="flex-1" style={{ color: S.dim, fontFamily: S.mono, fontSize: '12px' }}>
                 {turnUid ? `WAITING FOR ${playerName(room, turnUid).toUpperCase()}…` : 'MOVING TO VOTING…'}
               </p>
               {isHost && turnUid && (
                 <button
                   onClick={() => skipTurn(room.code, myUid, turnUid).catch((e) => setError((e as Error).message))}
-                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl btn-press"
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl online-btn"
                   style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.fade, fontFamily: S.mono, fontSize: '11px' }}
                 >
                   <SkipForward size={13} /> SKIP

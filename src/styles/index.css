@@ -69,3 +69,58 @@
     text-shadow: 0 0 20px rgba(245, 213, 71, 0.50);
   }
 }
+
+/* ---- Online reveal sequence ---- */
+@keyframes countPop {
+  0% { transform: scale(2.4); opacity: 0; }
+  25% { transform: scale(1); opacity: 1; }
+  80% { transform: scale(0.92); opacity: 1; }
+  100% { transform: scale(0.6); opacity: 0; }
+}
+.anim-count-pop { animation: countPop 1s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+@keyframes stampIn {
+  0% { transform: scale(3) rotate(-14deg); opacity: 0; }
+  60% { transform: scale(0.94) rotate(-6deg); opacity: 1; }
+  100% { transform: scale(1) rotate(-6deg); opacity: 1; }
+}
+.anim-stamp { animation: stampIn 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+
+@keyframes glitch {
+  0%, 100% { text-shadow: 0 0 24px rgba(248, 113, 113, 0.55); transform: translate(0); }
+  20% { text-shadow: -3px 0 #22d3ee, 3px 0 #f87171; transform: translate(-2px, 1px); }
+  40% { text-shadow: 3px 0 #22d3ee, -3px 0 #f87171; transform: translate(2px, -1px); }
+  60% { text-shadow: -2px 0 #22d3ee, 2px 0 #f87171; transform: translate(-1px, 0); }
+}
+.anim-glitch { animation: glitch 0.5s steps(2) 3, fadeIn 0.2s ease-out; }
+
+@keyframes flashRed {
+  0% { background: rgba(239, 68, 68, 0.45); }
+  100% { background: rgba(239, 68, 68, 0); }
+}
+.anim-flash-red { animation: flashRed 0.7s ease-out both; }
+
+@keyframes flashGreen {
+  0% { background: rgba(74, 222, 128, 0.35); }
+  100% { background: rgba(74, 222, 128, 0); }
+}
+.anim-flash-green { animation: flashGreen 0.7s ease-out both; }
+
+@keyframes riseIn {
+  from { transform: translateY(14px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.anim-rise { animation: riseIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+@keyframes scanline {
+  from { transform: translateY(-100%); }
+  to { transform: translateY(100%); }
+}
+
+.online-btn:active { transform: scale(0.97); }
+.online-scroll { scrollbar-width: none; }
+.online-scroll::-webkit-scrollbar { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-count-pop, .anim-stamp, .anim-glitch, .anim-rise, .anim-flash-red, .anim-flash-green { animation-duration: 0.01s; }
+}
