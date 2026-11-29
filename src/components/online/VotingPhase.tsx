@@ -4,7 +4,8 @@ import type { Room, PlayerSecret } from '../../online/types';
 import { activeVoters, playerName } from '../../online/types';
 import { castVote, revealResults } from '../../online/roomRepo';
 import { RoleBanner } from './RoleBanner';
-import { S, secondaryBtn } from '../../online/style';
+import { Avatar, Button } from '../ui/kit';
+import { cx } from '../ui/cx';
 
 interface Props {
   room: Room;
@@ -28,94 +29,83 @@ export function VotingPhase({ room, myUid, secret }: Props) {
   };
 
   return (
-    <>
-      <div className="px-4 pt-3 max-w-md w-full mx-auto space-y-2.5">
+    <div className="flex-1 min-h-0 flex flex-col px-4 sm:px-6">
+      <div className="max-w-4xl w-full mx-auto space-y-3 pt-1">
         {canVote && <RoleBanner secret={secret} compact />}
         <div className="flex items-center gap-2">
-          <Vote size={16} style={{ color: S.lemon }} />
-          <h2 style={{ fontFamily: S.anton, color: S.ink, fontSize: '19px', letterSpacing: '0.04em' }}>WHO IS THE IMPOSTOR?</h2>
-          <span className="ml-auto rounded-full px-2 py-0.5" style={{ background: 'rgba(245,213,71,0.10)', color: S.lemon, fontFamily: S.mono, fontSize: '11px' }}>
+          <Vote size={22} className="text-sun" />
+          <h2 className="font-display font-bold text-2xl sm:text-3xl text-white">Who is the impostor?</h2>
+          <span className="ml-auto rounded-full bg-white/15 px-3 py-1 font-display font-bold text-white">
             {votedCount}/{voters.length}
           </span>
         </div>
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto online-scroll px-4 py-2.5 max-w-md w-full mx-auto">
-        <div className="grid grid-cols-2 gap-2">
+      <div className="flex-1 min-h-0 overflow-y-auto im-scroll py-3">
+        <div className="max-w-4xl mx-auto grid grid-cols-2 sm:grid-cols-3 gap-3">
           {room.order.map((uid) => {
             const left = !room.players[uid];
             const isMe = uid === myUid;
             const selected = myVote === uid;
             const hasVoted = !!room.votes[uid];
             const clue = clueOf(uid);
-            const disabled = !canVote || isMe || left || allVoted;
+            const name = playerName(room, uid);
             return (
               <button
                 key={uid}
                 onClick={() => vote(uid)}
-                disabled={disabled}
-                className="relative text-left rounded-2xl p-3 online-btn disabled:cursor-default flex flex-col"
-                style={{
-                  background: selected ? 'rgba(245,213,71,0.12)' : S.card,
-                  border: selected ? `2px solid ${S.lemon}` : `1px solid ${isMe ? 'rgba(245,213,71,0.20)' : S.border}`,
-                  opacity: left ? 0.4 : 1,
-                  minHeight: '92px',
-                }}
+                disabled={!canVote || isMe || left || allVoted}
+                aria-pressed={selected}
+                className={cx(
+                  'relative text-left rounded-3xl p-3.5 flex flex-col transition',
+                  selected ? 'bg-white text-ink ring-4 ring-sun shadow-float' : 'bg-white/10 border border-white/15 text-white',
+                  !selected && !isMe && !left && canVote && !allVoted && 'hover:bg-white/15 active:scale-[0.98]',
+                  left && 'opacity-40',
+                )}
+                style={{ minHeight: 110 }}
               >
-                <div className="flex items-center gap-1.5 w-full">
-                  <span className="truncate" style={{ color: selected ? S.lemon : S.ink, fontFamily: S.inter, fontWeight: 700, fontSize: '14px' }}>
-                    {playerName(room, uid)}
-                  </span>
-                  {isMe && <span style={{ color: S.fade, fontFamily: S.mono, fontSize: '10px' }}>YOU</span>}
-                  <span className="ml-auto flex-shrink-0">
-                    {selected ? (
-                      <span className="w-5 h-5 rounded-full flex items-center justify-center" style={{ background: S.lemon }}>
-                        <Check size={12} strokeWidth={3} style={{ color: '#14141A' }} />
-                      </span>
-                    ) : hasVoted ? (
-                      <span style={{ color: S.green, fontFamily: S.mono, fontSize: '9px' }}>VOTED</span>
-                    ) : null}
-                  </span>
+                <div className="flex items-center gap-2">
+                  <Avatar name={name} size={34} />
+                  <span className="font-display font-bold truncate">{name}</span>
+                  {isMe && <span className={cx('text-[10px] font-extrabold', selected ? 'text-ink-faint' : 'text-white/50')}>YOU</span>}
                 </div>
                 <p
-                  className="mt-1 line-clamp-3"
-                  style={{
-                    color: clue?.skipped ? S.fade : S.dim,
-                    fontFamily: S.inter,
-                    fontSize: '13px',
-                    lineHeight: 1.35,
-                    fontStyle: clue?.skipped ? 'italic' : 'normal',
-                    wordBreak: 'break-word',
-                  }}
+                  className={cx(
+                    'mt-2 line-clamp-3 text-[14px] font-bold leading-snug break-words',
+                    selected ? 'text-ink-soft' : 'text-white/80',
+                    clue?.skipped && 'italic font-semibold opacity-70',
+                  )}
                 >
-                  {!clue ? '—' : clue.skipped ? (clue.timedOut ? '⏱ ran out of time' : 'skipped') : `“${clue.text}”`}
+                  {!clue ? '—' : clue.skipped ? (clue.timedOut ? '⏱ Ran out of time' : 'Skipped') : `“${clue.text}”`}
                 </p>
+                {selected && (
+                  <span className="absolute -top-2 -right-2 w-7 h-7 rounded-full bg-sun flex items-center justify-center shadow-float">
+                    <Check size={16} strokeWidth={3} className="text-sun-text" />
+                  </span>
+                )}
+                {hasVoted && (
+                  <span className={cx('mt-auto pt-2 text-[11px] font-extrabold', selected ? 'text-ok' : 'text-[#86EFAC]')}>✓ Voted</span>
+                )}
               </button>
             );
           })}
         </div>
       </div>
 
-      <div className="px-4 pt-2.5 pb-4" style={{ borderTop: `1px solid ${S.border}`, background: S.bg }}>
-        <div className="max-w-md mx-auto space-y-2">
-          {error && <p style={{ color: S.red, fontFamily: S.mono, fontSize: '11px' }}>{error}</p>}
-          <p className="text-center" style={{ color: allVoted ? S.lemon : S.dim, fontFamily: S.mono, fontSize: '12px' }}>
-            {allVoted ? 'EVERYONE HAS VOTED — GET READY…'
-              : !canVote ? 'YOU ARE WATCHING THIS ROUND'
-              : myVote ? `YOU VOTED ${playerName(room, myVote).toUpperCase()} · TAP ANOTHER TO CHANGE`
-              : 'TAP THE PLAYER YOU SUSPECT'}
-          </p>
-          {isHost && !allVoted && (
-            <button
-              onClick={() => revealResults(room.code).catch((e) => setError((e as Error).message))}
-              className="w-full py-2.5 rounded-xl online-btn"
-              style={secondaryBtn}
-            >
-              REVEAL NOW ({votedCount}/{voters.length} VOTED)
-            </button>
-          )}
-        </div>
+      <div className="max-w-4xl w-full mx-auto pt-2 im-safe-bottom space-y-2">
+        {error && <p className="text-sm font-bold text-[#FF8FA3]" role="alert">{error}</p>}
+        <p className={cx('text-center font-bold', allVoted ? 'text-sun' : 'text-white/80')}>
+          {allVoted ? 'Everyone has voted — get ready…'
+            : !canVote ? 'You are watching this round'
+            : myVote ? `You voted ${playerName(room, myVote)} · tap another to change`
+            : 'Tap the player you suspect'}
+        </p>
+        {isHost && !allVoted && (
+          <Button variant="glass" block onClick={() => revealResults(room.code).catch((e) => setError((e as Error).message))}>
+            Reveal now ({votedCount}/{voters.length} voted)
+          </Button>
+        )}
       </div>
-    </>
+    </div>
   );
 }

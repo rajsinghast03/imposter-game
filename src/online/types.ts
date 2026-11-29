@@ -46,6 +46,7 @@ export interface Room {
   clues: Clue[];
   votes: Record<string, string>; // voterUid -> suspectUid
   turnStartedAt: Timestamp | null; // server time the current clue turn began
+  scores?: Record<string, number>; // room leaderboard across games: +3 win, +1 loss (same as career stats)
   settings: OnlineSettings;
   gameNo: number;
   result: RoomResult | null;

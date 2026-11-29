@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { GameState } from '../game/types';
 import { livingPlayers } from '../game/selectors';
 import { Shuffle, Users, Skull, UserX, User, X } from 'lucide-react';
+import { Page, Button, Avatar } from './ui/kit';
 
 interface Props {
   state: GameState;
@@ -9,19 +10,6 @@ interface Props {
   onEliminate: (playerIndex: number) => void;
 }
 
-const S = {
-  bg: '#14141A',
-  surface: '#1A1A22',
-  card: '#1E1E28',
-  border: 'rgba(245,213,71,0.10)',
-  lemon: '#F5D547',
-  ink: '#F5F2E8',
-  dim: '#A09A88',
-  fade: '#5C5848',
-  mono: 'JetBrains Mono, monospace' as const,
-  anton: 'Anton, sans-serif' as const,
-  bebas: 'Bebas Neue, sans-serif' as const,
-};
 
 export function DiscussionScreen({ state, startingPlayerName, onEliminate }: Props) {
   const [selected, setSelected] = useState<number | null>(null);
@@ -30,131 +18,86 @@ export function DiscussionScreen({ state, startingPlayerName, onEliminate }: Pro
   const selectedPlayer = selected !== null ? alive.find((p) => p.index === selected) : null;
 
   return (
-    <div className="min-h-dvh flex flex-col" style={{ background: S.bg }}>
-      <div className="px-5 safe-top pt-4 pb-4" style={{ borderBottom: `1px solid ${S.border}` }}>
-        <div className="flex items-center justify-between">
+    <Page tone="night" className="h-dvh overflow-hidden">
+      <header className="im-safe-top px-4 sm:px-6 pb-2">
+        <div className="max-w-3xl mx-auto flex items-center gap-3 min-h-[44px]">
           <div>
-            <h1 style={{ fontFamily: S.anton, color: S.ink, fontSize: '22px', letterSpacing: '0.05em' }}>DISCUSSION</h1>
-            <p style={{ color: S.fade, fontFamily: S.mono, fontSize: '10px', marginTop: '2px', letterSpacing: '0.06em' }}>
-              CATEGORY: <span style={{ color: S.dim }}>{state.settings.categoryName}</span>
-            </p>
+            <h1 className="font-display font-bold text-2xl text-white">Discussion</h1>
+            <p className="text-sm font-bold text-white/60">Category: <span className="text-white/90">{state.settings.categoryName}</span></p>
           </div>
-          <div className="rounded-full px-3 py-1.5" style={{ background: 'rgba(245,213,71,0.08)', border: `1px solid ${S.border}` }}>
-            <span style={{ color: S.lemon, fontFamily: S.mono, fontSize: '11px', fontWeight: 700 }}>{alive.length} ALIVE</span>
-          </div>
+          <span className="ml-auto rounded-full bg-white/15 px-3 py-1 font-display font-bold text-white">{alive.length} alive</span>
         </div>
-      </div>
+      </header>
 
-      <div className="flex-1 overflow-y-auto scroll-hidden px-4 py-4 space-y-4">
-        {/* Starting player */}
-        <div
-          className="flex items-center gap-3 rounded-2xl px-4 py-3"
-          style={{ background: 'rgba(245,213,71,0.06)', border: '1px solid rgba(245,213,71,0.25)' }}
-        >
-          <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: 'rgba(245,213,71,0.10)' }}>
-            <Shuffle size={16} style={{ color: S.lemon }} />
+      <div className="flex-1 min-h-0 overflow-y-auto im-scroll px-4 sm:px-6 pb-3">
+        <div className="max-w-3xl mx-auto space-y-3">
+          <div className="flex items-center gap-3 rounded-3xl px-4 py-3" style={{ background: 'linear-gradient(180deg,#FFE070,#FFC21F)' }}>
+            <span className="w-10 h-10 rounded-2xl bg-white/50 flex items-center justify-center text-sun-text"><Shuffle size={18} /></span>
+            <div>
+              <p className="text-xs font-extrabold text-sun-text/70 uppercase tracking-wide">Starts the discussion</p>
+              <p className="font-display font-bold text-xl text-sun-text">{startingPlayerName}</p>
+            </div>
           </div>
-          <div>
-            <p style={{ color: S.fade, fontFamily: S.mono, fontSize: '9px', letterSpacing: '0.10em', marginBottom: '2px' }}>STARTS THE DISCUSSION</p>
-            <p style={{ color: S.lemon, fontFamily: S.anton, fontSize: '18px', letterSpacing: '0.04em' }}>{startingPlayerName}</p>
-          </div>
-        </div>
 
-        {/* Players alive — tappable for voting */}
-        <div className="rounded-2xl p-4" style={{ background: S.card, border: `1px solid ${S.border}` }}>
-          <h2 className="flex items-center gap-2 mb-1" style={{ fontFamily: S.bebas, color: S.dim, letterSpacing: '0.08em', fontSize: '15px' }}>
-            <Users size={15} /> PLAYERS ALIVE
-          </h2>
-          <p style={{ color: S.fade, fontFamily: S.mono, fontSize: '10px', marginBottom: '12px', letterSpacing: '0.04em' }}>
-            TAP A PLAYER TO VOTE THEM OUT
-          </p>
-          <div className="space-y-2">
-            {alive.map((p) => {
-              const isSelected = selected === p.index;
-              return (
-                <button
-                  key={p.index}
-                  onClick={() => setSelected(isSelected ? null : p.index)}
-                  className="w-full flex items-center gap-3 rounded-xl px-4 py-3 btn-press transition-all"
-                  style={{
-                    background: isSelected ? 'rgba(239,68,68,0.10)' : S.surface,
-                    border: isSelected ? '2px solid rgba(239,68,68,0.55)' : `1px solid ${S.border}`,
-                    boxShadow: isSelected ? '0 0 16px rgba(239,68,68,0.10)' : 'none',
-                  }}
-                >
-                  <div
-                    className="w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold flex-shrink-0"
-                    style={isSelected
-                      ? { background: 'rgba(239,68,68,0.20)', color: '#f87171', fontFamily: S.mono }
-                      : { background: 'rgba(245,213,71,0.08)', color: S.lemon, fontFamily: S.mono }}
-                  >
-                    {p.name[0].toUpperCase()}
-                  </div>
-                  <span className="flex-1 text-left font-medium" style={{ color: isSelected ? S.ink : S.dim, fontFamily: 'Inter, sans-serif' }}>
-                    {p.name}
-                  </span>
-                  {isSelected && (
-                    <div className="w-5 h-5 rounded-full flex items-center justify-center" style={{ background: '#ef4444' }}>
-                      <X size={11} strokeWidth={3} style={{ color: '#fff' }} />
-                    </div>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Eliminated list */}
-        {state.eliminations.length > 0 && (
-          <div className="rounded-2xl p-4" style={{ background: S.card, border: `1px solid ${S.border}` }}>
-            <h2 className="flex items-center gap-2 mb-3" style={{ fontFamily: S.bebas, color: S.fade, letterSpacing: '0.08em', fontSize: '15px' }}>
-              <Skull size={15} /> ELIMINATED ({state.eliminations.length})
-            </h2>
-            <div className="space-y-2">
-              {state.eliminations.map((e, i) => {
-                const player = state.players[e.playerIndex];
+          <section className="im-card-night p-4">
+            <h2 className="flex items-center gap-2 font-display font-semibold text-white"><Users size={18} /> Players alive</h2>
+            <p className="text-sm font-bold text-white/60 mb-3">Talk it out, then tap who the group votes out</p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {alive.map((p) => {
+                const isSelected = selected === p.index;
                 return (
-                  <div key={i} className="flex items-center gap-3 opacity-60">
-                    <div
-                      className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0"
-                      style={e.wasImposter ? { background: 'rgba(239,68,68,0.15)' } : { background: 'rgba(245,213,71,0.06)' }}
-                    >
-                      {e.wasImposter
-                        ? <UserX size={14} style={{ color: '#f87171' }} />
-                        : <User size={14} style={{ color: S.fade }} />}
-                    </div>
-                    <span style={{ color: S.fade, fontFamily: 'Inter, sans-serif', fontWeight: 500, flex: 1 }}>{player.name}</span>
-                    <span
-                      className="text-xs px-2 py-0.5 rounded-full"
-                      style={e.wasImposter
-                        ? { background: 'rgba(239,68,68,0.15)', color: '#f87171', fontFamily: S.mono }
-                        : { background: 'rgba(74,222,128,0.10)', color: '#4ade80', fontFamily: S.mono }}
-                    >
-                      {e.wasImposter ? 'IMPOSTOR' : 'INNOCENT'}
-                    </span>
-                  </div>
+                  <button
+                    key={p.index}
+                    onClick={() => setSelected(isSelected ? null : p.index)}
+                    aria-pressed={isSelected}
+                    className={isSelected
+                      ? 'relative flex items-center gap-2.5 rounded-2xl px-3 py-3 bg-white text-ink ring-4 ring-danger/80 text-left'
+                      : 'relative flex items-center gap-2.5 rounded-2xl px-3 py-3 bg-white/10 border border-white/15 text-white text-left active:scale-[0.98]'}
+                  >
+                    <Avatar name={p.name} size={32} />
+                    <span className="font-bold truncate">{p.name}</span>
+                    {isSelected && <span className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-danger flex items-center justify-center"><X size={13} strokeWidth={3} className="text-white" /></span>}
+                  </button>
                 );
               })}
             </div>
-          </div>
-        )}
+          </section>
+
+          {state.eliminations.length > 0 && (
+            <section className="im-card-night p-4">
+              <h2 className="flex items-center gap-2 font-display font-semibold text-white/80 mb-2"><Skull size={18} /> Eliminated ({state.eliminations.length})</h2>
+              <ul className="space-y-2">
+                {state.eliminations.map((e, i) => {
+                  const player = state.players[e.playerIndex];
+                  return (
+                    <li key={i} className="flex items-center gap-3 opacity-80">
+                      {e.wasImposter ? <UserX size={18} className="text-[#FF8FA3]" /> : <User size={18} className="text-white/50" />}
+                      <span className="flex-1 font-bold text-white/80">{player.name}</span>
+                      <span className={e.wasImposter ? 'rounded-full px-2 py-0.5 text-[11px] font-extrabold bg-danger text-white' : 'rounded-full px-2 py-0.5 text-[11px] font-extrabold bg-ok text-white'}>
+                        {e.wasImposter ? 'IMPOSTOR' : 'INNOCENT'}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
+        </div>
       </div>
 
-      {/* Sticky bottom — confirm elimination */}
-      <div className="px-4 py-4 safe-bottom" style={{ borderTop: `1px solid ${S.border}`, background: `${S.bg}ee`, backdropFilter: 'blur(8px)' }}>
-        <button
-          disabled={selected === null}
-          onClick={() => selected !== null && onEliminate(selected)}
-          className="w-full py-4 px-6 rounded-2xl btn-press disabled:opacity-35 flex items-center justify-center gap-2 transition-all"
-          style={selectedPlayer
-            ? { background: '#ef4444', color: '#fff', boxShadow: '0 4px 0 #b91c1c', fontFamily: S.anton, letterSpacing: '0.06em', fontSize: '18px' }
-            : { background: S.surface, border: `1px solid ${S.border}`, color: S.fade, fontFamily: S.mono, fontSize: '13px', letterSpacing: '0.04em' }}
-        >
-          {selectedPlayer
-            ? `ELIMINATE ${selectedPlayer.name.toUpperCase()}`
-            : 'TAP A PLAYER TO ELIMINATE'}
-        </button>
+      <div className="px-4 sm:px-6 pt-2 im-safe-bottom">
+        <div className="max-w-3xl mx-auto">
+          <Button
+            variant={selectedPlayer ? 'danger' : 'glass'}
+            size="lg"
+            block
+            disabled={selected === null}
+            onClick={() => selected !== null && onEliminate(selected)}
+          >
+            {selectedPlayer ? `Vote out ${selectedPlayer.name}` : 'Tap a player to vote out'}
+          </Button>
+        </div>
       </div>
-    </div>
+    </Page>
   );
 }

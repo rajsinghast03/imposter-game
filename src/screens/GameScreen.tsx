@@ -6,7 +6,10 @@ import { RoleRevealCard } from '../components/RoleRevealCard';
 import { DiscussionScreen } from '../components/DiscussionScreen';
 import { GameOverScreen } from '../components/GameOverScreen';
 import { recordGame } from '../lib/scoresRepo';
-import { UserX, User as UserIcon, ArrowRight, AlertTriangle } from 'lucide-react';
+import { ArrowRight, AlertTriangle } from 'lucide-react';
+import { Page, Button } from '../components/ui/kit';
+import { Mascot } from '../components/ui/Mascot';
+import { Modal } from '../components/ui/Modal';
 import { StartingPlayerPicker } from '../components/StartingPlayerPicker';
 import { useCategories } from '../hooks/useCategories';
 import { deal } from '../game/dealer';
@@ -17,18 +20,6 @@ interface Props {
   user: User;
 }
 
-const S = {
-  bg: '#14141A',
-  surface: '#1A1A22',
-  card: '#1E1E28',
-  border: 'rgba(245,213,71,0.10)',
-  lemon: '#F5D547',
-  ink: '#F5F2E8',
-  dim: '#A09A88',
-  fade: '#5C5848',
-  mono: 'JetBrains Mono, monospace' as const,
-  anton: 'Anton, sans-serif' as const,
-};
 
 export function GameScreen({ state, dispatch, user }: Props) {
   const navigate = useNavigate();
@@ -157,104 +148,38 @@ export function GameScreen({ state, dispatch, user }: Props) {
     const player = state.players[idx];
     const wasImposter = state.roles[idx]?.role === 'imposter';
 
-    const accent = wasImposter ? '#ef4444' : '#22c55e';
-    const accentSoft = wasImposter ? '#f87171' : '#4ade80';
+    const continueGame = () => {
+      // Next discussion round: pick a new starter among survivors
+      // (excluding the player just voted out).
+      const survivors = state.players
+        .filter((p, i) => p.isAlive && i !== idx)
+        .map((p) => p.name);
+      setStartingPlayerName((prev) => pickStarter(survivors, prev));
+      dispatch({ type: 'ACK_ELIMINATION' });
+    };
 
     return (
       <>
-        <div
-          className="min-h-dvh flex flex-col items-center justify-center p-6 text-center animate-fade-in relative overflow-hidden"
-          style={{
-            background: `radial-gradient(circle at 50% 35%, ${accent}33 0%, ${accent}14 30%, ${S.bg} 70%)`,
-          }}
-        >
-          {/* Glow rings */}
+        <Page tone="night" className="items-center justify-center px-6 text-center overflow-hidden">
           <div
-            className="absolute pointer-events-none animate-pulse-slow"
-            style={{
-              top: '15%',
-              width: '420px',
-              height: '420px',
-              borderRadius: '50%',
-              background: `radial-gradient(circle, ${accent}44 0%, transparent 70%)`,
-              filter: 'blur(40px)',
-            }}
+            className="absolute inset-0 pointer-events-none"
+            style={{ background: `radial-gradient(circle at 50% 38%, ${wasImposter ? 'rgba(74,222,128,0.30)' : 'rgba(244,63,94,0.30)'} 0%, transparent 60%)` }}
           />
-
-          <div className="relative z-10 animate-bounce-in mb-6">
-            <div
-              className="w-36 h-36 rounded-[2rem] flex items-center justify-center mx-auto"
-              style={{
-                background: `linear-gradient(135deg, ${accent}33, ${accent}11)`,
-                border: `2.5px solid ${accent}`,
-                boxShadow: `0 0 60px ${accent}66, inset 0 0 30px ${accent}22`,
-              }}
-            >
-              {wasImposter
-                ? <UserX size={84} strokeWidth={2.5} style={{ color: accentSoft }} />
-                : <UserIcon size={84} strokeWidth={2.5} style={{ color: accentSoft }} />}
-            </div>
-          </div>
-
-          <div
-            className="relative z-10 inline-flex items-center gap-2 px-6 py-2.5 rounded-full mb-5 animate-slide-up"
-            style={{
-              background: accent,
-              color: '#fff',
-              fontFamily: S.anton,
-              fontSize: '18px',
-              letterSpacing: '0.10em',
-              boxShadow: `0 6px 24px ${accent}77, 0 0 0 4px ${accent}22`,
-            }}
+          <Mascot mood={wasImposter ? 'shocked' : 'sly'} className="relative w-40 h-44 animate-bounce-in" />
+          <span className={wasImposter
+            ? 'relative mt-2 inline-flex rounded-full px-5 py-2 font-display font-bold text-lg bg-ok text-white shadow-float anim-stamp'
+            : 'relative mt-2 inline-flex rounded-full px-5 py-2 font-display font-bold text-lg bg-danger text-white shadow-float anim-stamp'}
           >
-            {wasImposter ? '★ IMPOSTOR FOUND ★' : '✗ INNOCENT PLAYER ✗'}
-          </div>
-
-          <h2
-            className="relative z-10"
-            style={{
-              fontFamily: S.anton,
-              color: S.ink,
-              fontSize: '64px',
-              lineHeight: 1,
-              letterSpacing: '0.04em',
-              marginBottom: '12px',
-              textShadow: `0 0 30px ${accent}88, 0 4px 12px rgba(0,0,0,0.6)`,
-            }}
-          >
-            {player.name.toUpperCase()}
-          </h2>
-
-          <p
-            className="relative z-10"
-            style={{
-              color: S.ink,
-              fontFamily: S.anton,
-              fontSize: '22px',
-              letterSpacing: '0.06em',
-              marginBottom: '48px',
-              opacity: 0.85,
-            }}
-          >
-            {wasImposter ? 'WAS HIDING AMONG YOU!' : 'WAS NOT THE IMPOSTOR'}
+            {wasImposter ? 'Impostor found!' : 'Innocent!'}
+          </span>
+          <h2 className="relative mt-4 font-display font-bold text-6xl text-white break-words max-w-full">{player.name}</h2>
+          <p className="relative mt-1 font-display font-semibold text-xl text-white/85">
+            {wasImposter ? 'was hiding among you!' : 'was not the impostor'}
           </p>
-
-          <button
-            onClick={() => {
-              // Next discussion round: pick a new starter among survivors
-              // (excluding the player just voted out).
-              const survivors = state.players
-                .filter((p, i) => p.isAlive && i !== idx)
-                .map((p) => p.name);
-              setStartingPlayerName((prev) => pickStarter(survivors, prev));
-              dispatch({ type: 'ACK_ELIMINATION' });
-            }}
-            className="relative z-10 py-4 px-12 rounded-2xl btn-press flex items-center gap-2"
-            style={{ background: S.lemon, color: '#14141A', boxShadow: '0 4px 0 #C9AB22', fontFamily: S.anton, letterSpacing: '0.06em', fontSize: '18px' }}
-          >
-            CONTINUE <ArrowRight size={18} />
-          </button>
-        </div>
+          <Button variant="sun" size="lg" className="relative mt-10 px-12" onClick={continueGame}>
+            Continue <ArrowRight size={20} />
+          </Button>
+        </Page>
         {showExitWarning && <ExitWarningModal onConfirm={handleConfirmExit} onCancel={handleCancelExit} />}
       </>
     );
@@ -294,50 +219,17 @@ function pickStarter(names: string[], previous?: string): string {
 }
 
 function ExitWarningModal({ onConfirm, onCancel }: { onConfirm: () => void; onCancel: () => void }) {
-  const S = {
-    bg: '#14141A',
-    surface: '#1A1A22',
-    card: '#1E1E28',
-    border: 'rgba(245,213,71,0.10)',
-    ink: '#F5F2E8',
-    dim: '#A09A88',
-    fade: '#5C5848',
-    mono: 'JetBrains Mono, monospace' as const,
-    anton: 'Anton, sans-serif' as const,
-  };
-
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center">
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onCancel} />
-      <div
-        className="relative w-full max-w-lg p-6 pb-8 shadow-2xl animate-slide-up safe-bottom"
-        style={{ background: S.card, border: `1px solid ${S.border}`, borderBottom: 'none', borderRadius: '24px 24px 0 0' }}
-      >
-        <div className="w-10 h-1 rounded-full mx-auto mb-5" style={{ background: S.fade }} />
-        <div className="text-center mb-6">
-          <div className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-3" style={{ background: 'rgba(245,213,71,0.08)', border: '1px solid rgba(245,213,71,0.20)' }}>
-            <AlertTriangle size={28} style={{ color: '#F5D547' }} />
-          </div>
-          <h2 style={{ fontFamily: S.anton, color: S.ink, fontSize: '22px', letterSpacing: '0.05em', marginBottom: '8px' }}>END THE GAME?</h2>
-          <p style={{ color: S.dim, fontFamily: S.mono, fontSize: '11px', letterSpacing: '0.04em' }}>THE GAME IS STILL IN PROGRESS. ALL PROGRESS WILL BE LOST.</p>
-        </div>
-        <div className="flex gap-3">
-          <button
-            onClick={onCancel}
-            className="flex-1 py-3.5 rounded-2xl btn-press"
-            style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.ink, fontFamily: S.mono, fontSize: '12px', letterSpacing: '0.05em' }}
-          >
-            KEEP PLAYING
-          </button>
-          <button
-            onClick={onConfirm}
-            className="flex-1 py-3.5 rounded-2xl btn-press"
-            style={{ background: '#ef4444', color: '#fff', boxShadow: '0 3px 0 #b91c1c', fontFamily: S.anton, letterSpacing: '0.06em', fontSize: '16px' }}
-          >
-            END GAME
-          </button>
-        </div>
+    <Modal open onClose={onCancel}>
+      <div className="text-center mb-5">
+        <span className="w-16 h-16 rounded-2xl bg-sun/30 text-sun-edge flex items-center justify-center mx-auto mb-3"><AlertTriangle size={30} /></span>
+        <h2 className="font-display font-bold text-2xl text-ink">End the game?</h2>
+        <p className="font-semibold text-ink-soft">The game is still in progress. All progress will be lost.</p>
       </div>
-    </div>
+      <div className="grid grid-cols-2 gap-3">
+        <Button variant="white" onClick={onCancel}>Keep playing</Button>
+        <Button variant="danger" onClick={onConfirm}>End game</Button>
+      </div>
+    </Modal>
   );
 }

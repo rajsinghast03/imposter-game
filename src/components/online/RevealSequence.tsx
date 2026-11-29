@@ -74,14 +74,12 @@ export function RevealSequence({ room, result, startAt, onDone }: Props) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center px-6 text-center select-none"
-      style={{ background: 'radial-gradient(ellipse at 50% 40%, #1E1E28 0%, #0B0B10 75%)' }}
+      className="im-night fixed inset-0 z-50 flex flex-col items-center justify-center px-6 text-center select-none"
       onClick={onDone}
       role="dialog"
       aria-live="assertive"
       aria-label="Revealing the impostor"
     >
-      <div className="absolute inset-0 crt-grid pointer-events-none opacity-60" />
       {landed && t < T.spinEnd + 800 && (
         <div key="flash" className={`absolute inset-0 pointer-events-none ${caught ? 'anim-flash-green' : 'anim-flash-red'}`} />
       )}
@@ -99,8 +97,8 @@ export function RevealSequence({ room, result, startAt, onDone }: Props) {
             <div className="h-44 flex items-center justify-center">
               <span
                 key={digit}
-                className="anim-count-pop text-lemon-glow"
-                style={{ fontFamily: S.anton, fontSize: '140px', lineHeight: 1 }}
+                className="anim-count-pop"
+                style={{ fontFamily: S.anton, fontSize: '150px', lineHeight: 1, color: S.lemon, textShadow: '0 0 40px rgba(255,201,51,0.6)', fontWeight: 700 }}
               >
                 {digit}
               </span>
@@ -153,14 +151,14 @@ export function RevealSequence({ room, result, startAt, onDone }: Props) {
             <div
               className="relative mx-auto mt-4 h-24 rounded-2xl flex items-center justify-center overflow-hidden"
               style={{
-                background: '#101016',
+                background: 'rgba(255,255,255,0.10)',
                 border: `2px solid ${landed ? S.red : 'rgba(245,213,71,0.35)'}`,
                 boxShadow: landed ? '0 0 40px rgba(239,68,68,0.45)' : '0 0 24px rgba(245,213,71,0.15)',
                 transition: 'border-color 0.2s, box-shadow 0.3s',
               }}
             >
-              <div className="absolute inset-x-0 top-0 h-6 pointer-events-none" style={{ background: 'linear-gradient(#101016, transparent)' }} />
-              <div className="absolute inset-x-0 bottom-0 h-6 pointer-events-none" style={{ background: 'linear-gradient(transparent, #101016)' }} />
+              <div className="absolute inset-x-0 top-0 h-6 pointer-events-none" style={{ background: 'linear-gradient(rgba(42,20,120,0.6), transparent)' }} />
+              <div className="absolute inset-x-0 bottom-0 h-6 pointer-events-none" style={{ background: 'linear-gradient(transparent, rgba(42,20,120,0.6))' }} />
               <span
                 key={landed ? 'landed' : slotName}
                 className={landed ? 'anim-glitch' : undefined}

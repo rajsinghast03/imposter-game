@@ -6,13 +6,14 @@ import { useCategories } from '../hooks/useCategories';
 import { useGuestCategories } from '../hooks/useGuestCategories';
 import { CategoryEditor } from '../components/CategoryEditor';
 import { Modal } from '../components/ui/Modal';
-import { Button } from '../components/ui/Button';
+import { Page, TopBar, Card, Button } from '../components/ui/kit';
+import { Mascot } from '../components/ui/Mascot';
 import {
   createCustomCategory,
   updateCustomCategory,
   deleteCustomCategory,
 } from '../lib/categoriesRepo';
-import { ArrowLeft, Plus, Pencil, Trash2 } from 'lucide-react';
+import { Plus, Pencil, Trash2 } from 'lucide-react';
 
 interface Props {
   user: User;
@@ -89,173 +90,84 @@ export function CategoriesScreen({ user }: Props) {
   const list = tab === 'official' ? official : customList;
 
   return (
-    <div className="min-h-dvh flex flex-col" style={{ background: '#14141A' }}>
-      {/* Header */}
-      <div
-        className="flex items-center gap-3 px-5 safe-top pt-4 pb-4"
-        style={{ borderBottom: '1px solid rgba(245,213,71,0.10)' }}
-      >
-        <button
-          onClick={() => navigate('/')}
-          className="w-10 h-10 rounded-xl flex items-center justify-center transition-colors btn-press"
-          style={{ background: '#1A1A22', border: '1px solid rgba(245,213,71,0.12)', color: '#A09A88' }}
-        >
-          <ArrowLeft size={18} />
-        </button>
-        <h1
-          className="text-xl flex-1"
-          style={{ fontFamily: 'Anton, sans-serif', color: '#F5F2E8', letterSpacing: '0.05em' }}
-        >
-          CATEGORIES
-        </h1>
-        {tab === 'custom' && (
-          <button
-            onClick={() => setCreating(true)}
-            className="flex items-center gap-1.5 text-sm font-semibold px-4 py-2 rounded-xl btn-press"
-            style={{ background: '#F5D547', color: '#14141A', fontFamily: 'Anton, sans-serif', letterSpacing: '0.05em' }}
-          >
-            <Plus size={15} />
-            NEW
-          </button>
-        )}
-      </div>
+    <Page className="h-dvh overflow-hidden">
+      <TopBar
+        onBack={() => navigate('/')}
+        title={<span className="font-display font-bold text-xl text-brand-900">Categories</span>}
+        right={tab === 'custom' ? <Button variant="sun" size="sm" onClick={() => setCreating(true)}><Plus size={16} /> New</Button> : undefined}
+      />
 
-      {/* Tabs */}
-      <div className="px-4 pt-4 pb-2">
-        <div
-          className="flex rounded-2xl p-1 gap-1"
-          style={{ background: '#1A1A22', border: '1px solid rgba(245,213,71,0.10)' }}
-        >
+      <div className="px-4 sm:px-6 pt-1 pb-2">
+        <div className="max-w-4xl mx-auto flex rounded-2xl p-1 gap-1 bg-white/70 border border-white shadow-card" role="tablist">
           {(['official', 'custom'] as const).map((t) => (
             <button
               key={t}
+              role="tab"
+              aria-selected={tab === t}
               onClick={() => setTab(t)}
-              className="flex-1 py-2.5 rounded-xl text-sm font-semibold transition-all btn-press"
-              style={
-                tab === t
-                  ? { background: '#F5D547', color: '#14141A', fontFamily: 'Anton, sans-serif', letterSpacing: '0.05em' }
-                  : { color: '#5C5848', fontFamily: 'JetBrains Mono, monospace' }
-              }
+              className={tab === t ? 'flex-1 py-2.5 rounded-xl font-display font-semibold bg-brand-700 text-white' : 'flex-1 py-2.5 rounded-xl font-display font-semibold text-ink-soft'}
             >
-              {t === 'official'
-                ? `OFFICIAL (${official.length})`
-                : `MINE (${customList.length})`}
+              {t === 'official' ? `Official (${official.length})` : `Mine (${customList.length})`}
             </button>
           ))}
         </div>
+        {tab === 'custom' && isGuest && (
+          <p className="max-w-4xl mx-auto mt-2 rounded-2xl px-4 py-2.5 bg-sun/25 text-sm font-bold text-sun-text">
+            Guest mode — saved on this device only. Sign in with Google to sync.
+          </p>
+        )}
       </div>
 
-      {/* Guest banner on custom tab */}
-      {tab === 'custom' && isGuest && (
-        <div
-          className="mx-4 mt-2 rounded-xl px-4 py-3 flex items-center gap-3"
-          style={{ background: 'rgba(245,213,71,0.06)', border: '1px solid rgba(245,213,71,0.18)' }}
-        >
-          <div style={{ flex: 1 }}>
-            <p style={{ color: '#F5D547', fontFamily: 'JetBrains Mono, monospace', fontSize: '11px', letterSpacing: '0.05em' }}>
-              GUEST MODE — Saved locally on this device
-            </p>
-            <p style={{ color: '#5C5848', fontFamily: 'JetBrains Mono, monospace', fontSize: '10px', marginTop: '2px' }}>
-              Sign in with Google to sync across devices
-            </p>
-          </div>
-        </div>
-      )}
+      <div className="flex-1 min-h-0 overflow-y-auto im-scroll px-4 sm:px-6 pb-6">
+        <div className="max-w-4xl mx-auto">
+          {loading && <p className="py-12 text-center font-semibold text-ink-soft">Loading…</p>}
 
-      <div className="flex-1 overflow-y-auto scroll-hidden px-4 pb-6">
-        {loading && (
-          <div className="flex items-center justify-center py-12">
-            <div
-              className="w-8 h-8 rounded-full border-2 animate-spin"
-              style={{ borderColor: 'rgba(245,213,71,0.30)', borderTopColor: '#F5D547' }}
-            />
-          </div>
-        )}
+          {!loading && tab === 'custom' && customList.length === 0 && (
+            <Card className="mt-2 p-8 flex flex-col items-center text-center gap-3">
+              <Mascot bust className="w-20 h-20" />
+              <h2 className="font-display font-bold text-xl text-ink">No custom categories yet</h2>
+              <p className="font-semibold text-ink-soft">Make your own word list — inside jokes welcome.</p>
+              <Button variant="sun" onClick={() => setCreating(true)}><Plus size={18} /> Create category</Button>
+            </Card>
+          )}
 
-        {!loading && tab === 'custom' && customList.length === 0 && (
-          <div className="text-center py-12 flex flex-col items-center gap-4">
-            <Plus size={32} style={{ color: '#5C5848' }} />
-            <div>
-              <p style={{ color: '#A09A88', fontFamily: 'JetBrains Mono, monospace', fontSize: '12px' }}>
-                NO CUSTOM CATEGORIES YET
-              </p>
-              <p style={{ color: '#5C5848', fontFamily: 'JetBrains Mono, monospace', fontSize: '11px', marginTop: '4px' }}>
-                CREATE YOUR OWN WORD LIST
-              </p>
-            </div>
-            <button
-              onClick={() => setCreating(true)}
-              className="flex items-center gap-2 px-6 py-3 rounded-2xl btn-press"
-              style={{ background: '#F5D547', color: '#14141A', fontFamily: 'Anton, sans-serif', letterSpacing: '0.05em', fontSize: '15px' }}
-            >
-              <Plus size={18} />
-              CREATE CATEGORY
-            </button>
-          </div>
-        )}
-
-        <div className="space-y-3 mt-3">
-          {list.map((cat) => (
-            <div
-              key={cat.id}
-              className="rounded-2xl p-4 animate-fade-in"
-              style={{ background: '#1E1E28', border: '1px solid rgba(245,213,71,0.10)' }}
-            >
-              <div className="flex items-center gap-3">
-                <div
-                  className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 font-bold"
-                  style={{ background: 'rgba(245,213,71,0.08)', border: '1px solid rgba(245,213,71,0.15)', color: '#F5D547', fontFamily: 'Anton, sans-serif', fontSize: '14px', letterSpacing: '0.03em' }}
-                >
-                  {cat.name.slice(0, 2).toUpperCase()}
-                </div>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-1">
+            {list.map((cat) => (
+              <Card key={cat.id} className="p-3.5 flex items-center gap-3 anim-rise">
+                <span className="w-12 h-12 rounded-2xl bg-brand-100 flex items-center justify-center text-2xl flex-shrink-0" aria-hidden="true">
+                  {cat.emoji || cat.name.slice(0, 1)}
+                </span>
                 <div className="flex-1 min-w-0">
-                  <div className="font-semibold truncate" style={{ color: '#F5F2E8' }}>{cat.name}</div>
-                  <div className="text-xs mt-0.5" style={{ color: '#5C5848', fontFamily: 'JetBrains Mono, monospace' }}>
-                    {cat.entries.length} WORDS
-                  </div>
+                  <div className="font-bold text-ink truncate">{cat.name}</div>
+                  <div className="text-xs font-bold text-ink-faint">{cat.entries.length} words</div>
                 </div>
                 {tab === 'custom' && (
                   <div className="flex gap-1">
-                    <button
-                      onClick={() => setEditing(cat)}
-                      className="w-9 h-9 rounded-xl transition-colors btn-press flex items-center justify-center"
-                      style={{ background: '#1A1A22', border: '1px solid rgba(245,213,71,0.12)', color: '#A09A88' }}
-                    >
-                      <Pencil size={14} />
-                    </button>
-                    <button
-                      onClick={() => setDeleting(cat.id)}
-                      className="w-9 h-9 rounded-xl transition-colors btn-press flex items-center justify-center"
-                      style={{ background: '#1A1A22', border: '1px solid rgba(245,213,71,0.12)', color: '#A09A88' }}
-                    >
-                      <Trash2 size={14} />
-                    </button>
+                    <button onClick={() => setEditing(cat)} className="im-icon-btn w-9 h-9" aria-label={`Edit ${cat.name}`}><Pencil size={15} /></button>
+                    <button onClick={() => setDeleting(cat.id)} className="im-icon-btn w-9 h-9 !text-danger" aria-label={`Delete ${cat.name}`}><Trash2 size={15} /></button>
                   </div>
                 )}
-              </div>
-
-            </div>
-          ))}
+              </Card>
+            ))}
+          </div>
         </div>
       </div>
 
-      <Modal open={creating} title="New Category">
+      <Modal open={creating} title="New Category" onClose={() => setCreating(false)}>
         <CategoryEditor onSave={handleCreate} onCancel={() => setCreating(false)} />
       </Modal>
 
-      <Modal open={!!editing} title="Edit Category">
-        {editing && (
-          <CategoryEditor initial={editing} onSave={handleUpdate} onCancel={() => setEditing(null)} />
-        )}
+      <Modal open={!!editing} title="Edit Category" onClose={() => setEditing(null)}>
+        {editing && <CategoryEditor initial={editing} onSave={handleUpdate} onCancel={() => setEditing(null)} />}
       </Modal>
 
-      <Modal open={!!deleting} title="Delete Category">
-        <p className="text-gray-400 mb-6">Are you sure? This cannot be undone.</p>
-        <div className="flex gap-3">
-          <Button variant="ghost" fullWidth onClick={() => setDeleting(null)}>Cancel</Button>
-          <Button variant="danger" fullWidth onClick={() => deleting && handleDelete(deleting)}>Delete</Button>
+      <Modal open={!!deleting} title="Delete category?" onClose={() => setDeleting(null)}>
+        <p className="font-semibold text-ink-soft mb-5">This can't be undone.</p>
+        <div className="grid grid-cols-2 gap-3">
+          <Button variant="white" onClick={() => setDeleting(null)}>Cancel</Button>
+          <Button variant="danger" onClick={() => deleting && handleDelete(deleting)}>Delete</Button>
         </div>
       </Modal>
-    </div>
+    </Page>
   );
 }

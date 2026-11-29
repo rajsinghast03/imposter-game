@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Send, SkipForward } from 'lucide-react';
+import { Send, SkipForward, Tag } from 'lucide-react';
 import type { Room, PlayerSecret } from '../../online/types';
 import { currentTurnUid, playerName, turnDeadlineMs, clueSeconds, MAX_CLUE_LENGTH } from '../../online/types';
 import { submitClue, skipTurn } from '../../online/roomRepo';
@@ -7,7 +7,7 @@ import { useCountdown } from '../../online/useCountdown';
 import { RoleBanner } from './RoleBanner';
 import { ClueFeed } from './ClueFeed';
 import { TurnTimer } from './TurnTimer';
-import { S, inputStyle } from '../../online/style';
+import { Avatar, Button } from '../ui/kit';
 
 interface Props {
   room: Room;
@@ -45,87 +45,98 @@ export function CluePhase({ room, myUid, secret }: Props) {
     if (myTurn) send();
   });
 
+  const turnName = turnUid ? playerName(room, turnUid) : '';
+
   return (
-    <>
-      <div className="px-4 pt-3 max-w-md w-full mx-auto space-y-2.5">
-        {inGame && <RoleBanner secret={secret} />}
-
-        {/* Turn order: who's done, who's up, who's next */}
-        <div className="flex items-center gap-1.5 overflow-x-auto online-scroll pb-0.5">
-          {room.order.map((uid, i) => {
-            const done = i < room.clues.length;
-            const now = uid === turnUid;
-            return (
-              <span
-                key={uid}
-                className="flex-shrink-0 rounded-full px-2.5 py-1"
-                style={{
-                  fontFamily: S.mono,
-                  fontSize: '11px',
-                  background: now ? S.lemon : done ? 'rgba(245,213,71,0.08)' : S.surface,
-                  color: now ? '#14141A' : done ? S.dim : S.fade,
-                  border: `1px solid ${now ? S.lemon : S.border}`,
-                  fontWeight: now ? 700 : 400,
-                }}
-              >
-                {done ? '✓ ' : ''}{uid === myUid ? 'YOU' : playerName(room, uid).toUpperCase()}
-              </span>
-            );
-          })}
+    <div className="flex-1 min-h-0 flex flex-col px-4 sm:px-6">
+      {/* Status row: who's up · timer · category */}
+      <div className="max-w-5xl w-full mx-auto grid grid-cols-[1fr_auto_1fr] items-center gap-2 py-1">
+        <div className="justify-self-start min-w-0">
+          {turnUid && (
+            <span className="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 pl-1 pr-3 py-1 max-w-full">
+              <Avatar name={turnName} size={26} />
+              <span className="truncate text-sm font-bold text-white/90">{myTurn ? 'Your turn!' : `${turnName} is giving a hint…`}</span>
+            </span>
+          )}
         </div>
-      </div>
-
-      <div className="flex-1 min-h-0 overflow-y-auto online-scroll px-4 py-2.5 max-w-md w-full mx-auto">
-        <ClueFeed room={room} myUid={myUid} msLeft={msLeft} />
-      </div>
-
-      <div className="px-4 pt-2.5 pb-4" style={{ borderTop: `1px solid ${S.border}`, background: S.bg }}>
-        <div className="max-w-md mx-auto space-y-2">
+        <div className="justify-self-center">
           {msLeft !== null && turnUid && <TurnTimer msLeft={msLeft} totalSeconds={clueSeconds(room)} />}
-          {error && <p style={{ color: S.red, fontFamily: S.mono, fontSize: '11px' }}>{error}</p>}
-          {myTurn ? (
-            <div className="flex gap-2">
-              <input
-                autoFocus
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && send()}
-                maxLength={MAX_CLUE_LENGTH}
-                enterKeyHint="send"
-                placeholder={msLeft === 0 ? 'Time up — sending…' : 'A word or sentence about the secret…'}
-                disabled={msLeft === 0 && !text.trim()}
-                className="flex-1 min-w-0 rounded-xl px-4 py-3 focus:outline-none"
-                // 16px stops iOS Safari from zooming the page when the input is focused.
-                style={{ ...inputStyle, fontSize: '16px', border: '1px solid rgba(245,213,71,0.40)' }}
-              />
-              <button
-                onClick={send}
-                disabled={!text.trim() || sending}
-                className="w-12 rounded-xl flex items-center justify-center online-btn disabled:opacity-40"
-                style={{ background: S.lemon, color: '#14141A' }}
-                aria-label="Send clue"
-              >
-                <Send size={18} />
-              </button>
-            </div>
-          ) : (
-            <div className="flex items-center gap-2 min-h-[44px]">
-              <p className="flex-1" style={{ color: S.dim, fontFamily: S.mono, fontSize: '12px' }}>
-                {turnUid ? `WAITING FOR ${playerName(room, turnUid).toUpperCase()}…` : 'MOVING TO VOTING…'}
-              </p>
-              {isHost && turnUid && (
-                <button
-                  onClick={() => skipTurn(room.code, myUid, turnUid).catch((e) => setError((e as Error).message))}
-                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl online-btn"
-                  style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.fade, fontFamily: S.mono, fontSize: '11px' }}
-                >
-                  <SkipForward size={13} /> SKIP
-                </button>
-              )}
-            </div>
+        </div>
+        <div className="justify-self-end min-w-0">
+          {secret?.categoryName && (
+            <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/15 px-3 py-1.5 text-sm font-bold text-white/90">
+              <Tag size={14} /> Category: {secret.categoryName}
+            </span>
           )}
         </div>
       </div>
-    </>
+
+      <div className="flex-1 min-h-0 max-w-5xl w-full mx-auto grid md:grid-cols-[1fr_1.1fr] gap-4 md:gap-6 pt-2">
+        {/* Left: role + turn order */}
+        <div className="space-y-3 md:pt-4">
+          {inGame && <RoleBanner secret={secret} />}
+          <div className="flex items-center gap-1.5 overflow-x-auto im-scroll" aria-label="Turn order">
+            {room.order.map((uid, i) => {
+              const done = i < room.clues.length;
+              const now = uid === turnUid;
+              return (
+                <span
+                  key={uid}
+                  className={
+                    now ? 'flex-shrink-0 rounded-full px-3 py-1 text-xs font-extrabold bg-sun text-sun-text'
+                      : done ? 'flex-shrink-0 rounded-full px-3 py-1 text-xs font-bold bg-white/15 text-white/80'
+                        : 'flex-shrink-0 rounded-full px-3 py-1 text-xs font-bold border border-white/20 text-white/55'
+                  }
+                >
+                  {done ? '✓ ' : ''}{uid === myUid ? 'You' : playerName(room, uid)}
+                </span>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Right: live clues + input */}
+        <div className="min-h-0 flex flex-col md:im-card-night md:p-4">
+          <p className="hidden md:block font-display font-semibold text-white/80 mb-2">Clues</p>
+          <div className="flex-1 min-h-0 overflow-y-auto im-scroll py-1">
+            <ClueFeed room={room} myUid={myUid} />
+          </div>
+
+          <div className="pt-3 im-safe-bottom md:pb-0">
+            {error && <p className="mb-2 text-sm font-bold text-[#FF8FA3]" role="alert">{error}</p>}
+            {myTurn ? (
+              <div className="flex gap-2">
+                <input
+                  autoFocus
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && send()}
+                  maxLength={MAX_CLUE_LENGTH}
+                  enterKeyHint="send"
+                  aria-label="Your clue"
+                  placeholder={msLeft === 0 ? 'Time up — sending…' : 'Type your clue here…'}
+                  disabled={msLeft === 0 && !text.trim()}
+                  className="im-input flex-1 min-w-0 !rounded-full !border-white"
+                />
+                <Button variant="sun" onClick={send} disabled={!text.trim() || sending} className="!rounded-full px-5">
+                  <Send size={18} /> Submit
+                </Button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 min-h-[48px] rounded-full bg-white/10 border border-white/15 pl-4 pr-1.5">
+                <p className="flex-1 text-sm font-bold text-white/80 truncate">
+                  {turnUid ? `Waiting for ${turnName}…` : 'Moving to voting…'}
+                </p>
+                {isHost && turnUid && (
+                  <Button variant="glass" size="sm" className="!rounded-full" onClick={() => skipTurn(room.code, myUid, turnUid).catch((e) => setError((e as Error).message))}>
+                    <SkipForward size={15} /> Skip
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }

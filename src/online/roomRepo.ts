@@ -6,6 +6,7 @@ import {
   updateDoc,
   writeBatch,
   deleteField,
+  increment,
   serverTimestamp,
   Timestamp,
 } from 'firebase/firestore';
@@ -270,7 +271,18 @@ export async function revealResults(code: string): Promise<void> {
       winner: accusedUid && answer.imposterUids.includes(accusedUid) ? 'civilians' : 'imposters',
       everyoneVoted: voters.every((v) => room.votes[v]),
     };
-    tx.update(roomRef(code), { status: 'results', result: { ...result, revealedAt: serverTimestamp() } });
+    // Room leaderboard: everyone who played gets +3 for a win, +1 for a loss.
+    const scoreUpdates = Object.fromEntries(
+      room.order.map((uid) => {
+        const won = (result.winner === 'civilians') !== result.imposterUids.includes(uid);
+        return [`scores.${uid}`, increment(won ? 3 : 1)];
+      }),
+    );
+    tx.update(roomRef(code), {
+      status: 'results',
+      result: { ...result, revealedAt: serverTimestamp() },
+      ...scoreUpdates,
+    });
   });
 }
 
