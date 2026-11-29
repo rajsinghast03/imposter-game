@@ -21,7 +21,7 @@ export interface OnlineSettings {
   imposterSeesCategory: boolean;
   imposterSeesHint: boolean;
   impostersSeeEachOther: boolean;
-  clueRounds: number;
+  clueRounds: number; // always 1 now (kept for older rooms)
   clueSeconds: number; // per-turn time limit; 0 = no timer
   categoryIds: string[];
 }
@@ -33,6 +33,8 @@ export interface RoomResult {
   accusedUid: string | null; // null = tie / no votes
   tally: Record<string, number>;
   winner: 'civilians' | 'imposters';
+  everyoneVoted?: boolean; // false when the host closed voting early
+  revealedAt?: Timestamp; // server time of the reveal; drives the synced reveal animation
 }
 
 export interface Room {
@@ -73,6 +75,8 @@ export const MAX_PLAYERS = 15;
 export const MAX_CLUE_LENGTH = 80;
 export const MAX_NAME_LENGTH = 20;
 export const DEFAULT_CLUE_SECONDS = 60;
+/** Length of the synced countdown + impostor reveal animation. */
+export const REVEAL_DURATION_MS = 10800;
 /** Extra time the host waits past the deadline, so a player's auto-sent draft wins the race. */
 export const TIMEOUT_GRACE_MS = 2000;
 

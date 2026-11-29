@@ -25,6 +25,7 @@ import {
   DEFAULT_CLUE_SECONDS,
   currentTurnUid,
   tallyVotes,
+  activeVoters,
 } from './types';
 
 const ROOM_TTL_MS = 24 * 60 * 60 * 1000;
@@ -57,7 +58,7 @@ export const DEFAULT_ONLINE_SETTINGS: OnlineSettings = {
   imposterSeesCategory: true,
   imposterSeesHint: false,
   impostersSeeEachOther: false,
-  clueRounds: 2,
+  clueRounds: 1,
   clueSeconds: DEFAULT_CLUE_SECONDS,
   categoryIds: [],
 };
@@ -194,6 +195,7 @@ export async function startGame(room: Room, pool: Category[]): Promise<void> {
     result: null,
     gameNo,
     'settings.imposterCount': imposterCount,
+    'settings.clueRounds': 1, // one clue each, then vote
     expiresAt: expiry(),
   });
 
@@ -258,6 +260,7 @@ export async function revealResults(code: string): Promise<void> {
     if (room.status !== 'voting' || answer.gameNo !== room.gameNo) return;
 
     const { tally, accusedUid } = tallyVotes(room);
+    const voters = activeVoters(room);
     const result: RoomResult = {
       imposterUids: answer.imposterUids,
       secretWord: answer.secretWord,
@@ -265,8 +268,9 @@ export async function revealResults(code: string): Promise<void> {
       accusedUid,
       tally,
       winner: accusedUid && answer.imposterUids.includes(accusedUid) ? 'civilians' : 'imposters',
+      everyoneVoted: voters.every((v) => room.votes[v]),
     };
-    tx.update(roomRef(code), { status: 'results', result });
+    tx.update(roomRef(code), { status: 'results', result: { ...result, revealedAt: serverTimestamp() } });
   });
 }
 
