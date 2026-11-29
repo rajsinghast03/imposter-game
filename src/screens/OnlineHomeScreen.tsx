@@ -7,7 +7,7 @@ import { loadOnlineName, saveOnlineName } from '../online/useRoom';
 import { loadOnlineSettings } from '../online/settings';
 import { MAX_NAME_LENGTH } from '../online/types';
 import { useCategories } from '../hooks/useCategories';
-import { S, sectionTitle, inputStyle, primaryBtn, secondaryBtn } from '../online/style';
+import { S, sectionTitle, inputStyle, primaryBtn } from '../online/style';
 
 interface Props {
   user: User;
@@ -117,10 +117,10 @@ export function OnlineHomeScreen({ user }: Props) {
             <button
               onClick={handleJoin}
               disabled={!nameOk || code.length !== 5 || busy !== null}
-              className="px-5 rounded-xl online-btn flex items-center gap-2 disabled:opacity-40"
-              style={secondaryBtn}
+              className="px-5 rounded-xl online-btn flex items-center gap-2 disabled:opacity-50"
+              style={{ background: S.lemon, color: '#14141A', boxShadow: '0 3px 0 #C9AB22', fontFamily: S.anton, letterSpacing: '0.06em', fontSize: '16px' }}
             >
-              <LogIn size={16} /> {busy === 'join' ? '…' : 'JOIN'}
+              <LogIn size={16} strokeWidth={2.5} /> {busy === 'join' ? '…' : 'JOIN'}
             </button>
           </div>
         </section>
