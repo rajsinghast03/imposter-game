@@ -1,22 +1,18 @@
 import { useEffect, useRef } from 'react';
 import type { Room } from '../../online/types';
 import { currentTurnUid, playerName } from '../../online/types';
-import { S } from '../../online/style';
+import { Avatar } from '../ui/kit';
 
 interface Props {
   room: Room;
   myUid: string;
-  /** Highlight imposters (results screen). */
-  imposterUids?: string[];
   autoScroll?: boolean;
-  /** Time left on the current turn, when the timer is on. */
-  msLeft?: number | null;
 }
 
-export function ClueFeed({ room, myUid, imposterUids, autoScroll = true, msLeft = null }: Props) {
+/** Clues as chat bubbles, plus a "typing…" bubble for whoever's turn it is. */
+export function ClueFeed({ room, myUid, autoScroll = true }: Props) {
   const endRef = useRef<HTMLDivElement>(null);
   const turnUid = room.status === 'clues' ? currentTurnUid(room) : null;
-  const perRound = room.order.length || 1;
 
   useEffect(() => {
     if (autoScroll) endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -25,62 +21,47 @@ export function ClueFeed({ room, myUid, imposterUids, autoScroll = true, msLeft 
   if (room.clues.length === 0 && !turnUid) return null;
 
   return (
-    <div className="space-y-2">
+    <ol className="space-y-2.5">
       {room.clues.map((clue, i) => {
-        const roundStart = i % perRound === 0;
-        const isImposter = imposterUids?.includes(clue.uid);
+        const mine = clue.uid === myUid;
+        const name = playerName(room, clue.uid);
         return (
-          <div key={i}>
-            {roundStart && room.settings.clueRounds > 1 && (
-              <p className="pt-1 pb-1" style={{ color: S.fade, fontFamily: S.mono, fontSize: '10px', letterSpacing: '0.12em' }}>
-                ROUND {Math.floor(i / perRound) + 1}
-              </p>
-            )}
+          <li key={i} className={mine ? 'flex flex-row-reverse items-end gap-2 anim-rise' : 'flex items-end gap-2 anim-rise'}>
+            <Avatar name={name} size={30} />
             <div
-              className="rounded-xl px-3 py-2 animate-fade-in"
-              style={{
-                background: S.surface,
-                border: `1px solid ${isImposter ? 'rgba(239,68,68,0.35)' : S.border}`,
-              }}
+              className={
+                mine
+                  ? 'max-w-[78%] rounded-2xl rounded-br-md px-3.5 py-2 bg-sun text-sun-text'
+                  : 'max-w-[78%] rounded-2xl rounded-bl-md px-3.5 py-2 bg-white/10 text-white border border-white/10'
+              }
             >
-              <p style={{ color: isImposter ? S.red : clue.uid === myUid ? S.lemon : S.dim, fontFamily: S.mono, fontSize: '10px', letterSpacing: '0.06em' }}>
-                {playerName(room, clue.uid).toUpperCase()}{clue.uid === myUid ? ' (YOU)' : ''}{isImposter ? ' · IMPOSTOR' : ''}
+              <p className={mine ? 'text-[11px] font-extrabold opacity-70' : 'text-[11px] font-extrabold text-white/60'}>
+                {mine ? 'You' : name}
               </p>
               {clue.skipped ? (
-                <p style={{ color: S.fade, fontFamily: S.inter, fontSize: '14px', fontStyle: 'italic' }}>
-                  {clue.timedOut ? '⏱ ran out of time' : 'skipped'}
-                </p>
+                <p className="italic font-semibold opacity-70">{clue.timedOut ? '⏱ Ran out of time' : 'Skipped'}</p>
               ) : (
-                <p style={{ color: S.ink, fontFamily: S.inter, fontSize: '15px', wordBreak: 'break-word' }}>{clue.text}</p>
+                <p className="font-bold text-[15px] break-words">{clue.text}</p>
               )}
             </div>
-          </div>
+          </li>
         );
       })}
 
       {turnUid && (
-        <>
-          {room.clues.length % perRound === 0 && room.settings.clueRounds > 1 && (
-            <p className="pt-1" style={{ color: S.fade, fontFamily: S.mono, fontSize: '10px', letterSpacing: '0.12em' }}>
-              ROUND {Math.floor(room.clues.length / perRound) + 1}
-            </p>
-          )}
-          <div
-            className="rounded-xl px-3 py-2 animate-pulse-slow"
-            style={{ border: '1px dashed rgba(245,213,71,0.35)' }}
-          >
-            <p className="flex" style={{ color: S.lemon, fontFamily: S.mono, fontSize: '11px', letterSpacing: '0.06em' }}>
-              <span className="flex-1">
-                {turnUid === myUid ? 'YOUR TURN — TYPE YOUR CLUE BELOW' : `${playerName(room, turnUid).toUpperCase()} IS TYPING…`}
-              </span>
-              {msLeft !== null && (
-                <span style={{ color: msLeft <= 10000 ? S.red : S.lemon }}>{Math.ceil(msLeft / 1000)}s</span>
-              )}
-            </p>
+        <li className={turnUid === myUid ? 'flex flex-row-reverse items-end gap-2' : 'flex items-end gap-2'}>
+          <Avatar name={playerName(room, turnUid)} size={30} />
+          <div className="rounded-2xl px-3.5 py-2.5 border border-dashed border-white/30 text-white/80 font-bold text-sm flex items-center gap-2">
+            {turnUid === myUid ? 'Your turn — type below' : `${playerName(room, turnUid)} is typing`}
+            <span className="flex gap-0.5" aria-hidden="true">
+              {[0, 1, 2].map((d) => (
+                <span key={d} className="w-1.5 h-1.5 rounded-full bg-white/70 animate-bounce" style={{ animationDelay: `${d * 0.15}s` }} />
+              ))}
+            </span>
           </div>
-        </>
+        </li>
       )}
       <div ref={endRef} />
-    </div>
+    </ol>
   );
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import type { User } from 'firebase/auth';
-import { ArrowLeft, LogIn } from 'lucide-react';
+import { LogIn } from 'lucide-react';
 import { useRoom, loadOnlineName, saveOnlineName } from '../online/useRoom';
 import { joinRoom, leaveRoom, normalizeCode, revealResults, skipTurn } from '../online/roomRepo';
 import { activeVoters, currentTurnUid, turnDeadlineMs, TIMEOUT_GRACE_MS, MAX_NAME_LENGTH } from '../online/types';
@@ -12,17 +12,18 @@ import { CluePhase } from '../components/online/CluePhase';
 import { VotingPhase } from '../components/online/VotingPhase';
 import { Results } from '../components/online/Results';
 import { useCategories } from '../hooks/useCategories';
-import { S, inputStyle, primaryBtn } from '../online/style';
+import { Page, TopBar, Logo, Card, Button } from '../components/ui/kit';
+import { Mascot } from '../components/ui/Mascot';
 
 interface Props {
   user: User;
 }
 
 const PHASE_LABEL: Record<Room['status'], string> = {
-  lobby: 'LOBBY',
-  clues: 'CLUES',
-  voting: 'VOTING',
-  results: 'RESULTS',
+  lobby: 'Lobby',
+  clues: 'Clues',
+  voting: 'Voting',
+  results: 'Results',
 };
 
 /**
@@ -94,7 +95,7 @@ export function RoomScreen({ user }: Props) {
     }
   };
 
-  const handleLeave = async () => {
+  const handleLeave = async (to = '/online') => {
     if (isMember && room) {
       const msg = isHost
         ? 'You are the host. If you leave, the game cannot continue. Leave anyway?'
@@ -104,63 +105,66 @@ export function RoomScreen({ user }: Props) {
       }
       await leaveRoom(code, user.uid).catch(() => {});
     }
-    navigate('/online');
+    navigate(to);
   };
 
+  // In-game phases use the immersive "night" look; menus stay light.
+  const tone: 'light' | 'night' = room && (room.status === 'clues' || room.status === 'voting') ? 'night' : 'light';
+
   const header = (
-    <div
-      className="flex items-center gap-3 px-4 pb-2.5 flex-shrink-0"
-      style={{ borderBottom: `1px solid ${S.border}`, paddingTop: 'max(env(safe-area-inset-top), 10px)' }}
-    >
-      <button
-        onClick={handleLeave}
-        className="w-9 h-9 rounded-xl flex items-center justify-center online-btn"
-        style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.dim }}
-        aria-label="Leave room"
-      >
-        <ArrowLeft size={18} />
-      </button>
-      <h1 style={{ fontFamily: S.anton, color: S.ink, letterSpacing: '0.05em', fontSize: '18px' }}>
-        ROOM {code}
-      </h1>
-      {room && (
-        <span
-          className="ml-auto rounded-full px-2.5 py-1"
-          style={{ background: 'rgba(245,213,71,0.10)', color: S.lemon, fontFamily: S.mono, fontSize: '11px', letterSpacing: '0.08em' }}
-        >
-          {PHASE_LABEL[room.status]}
+    <TopBar
+      tone={tone}
+      onBack={() => handleLeave()}
+      backLabel="Leave"
+      title={
+        <span className="inline-flex items-center gap-2">
+          <Logo size="sm" tone={tone} />
+          {room && room.status !== 'lobby' && (
+            <span className={tone === 'night' ? 'im-chip !bg-white/15 !text-white' : 'im-chip'}>{PHASE_LABEL[room.status]}</span>
+          )}
         </span>
-      )}
-    </div>
+      }
+      right={
+        <span className={tone === 'night' ? 'font-display font-semibold text-white/70 text-sm' : 'font-display font-semibold text-ink-soft text-sm'}>
+          {code}
+        </span>
+      }
+    />
   );
 
   const centered = (content: React.ReactNode) => (
-    <div className="min-h-dvh flex flex-col" style={{ background: S.bg }}>
+    <Page>
       {header}
-      <div className="flex-1 flex flex-col items-center justify-center px-6 gap-4 max-w-md w-full mx-auto">{content}</div>
-    </div>
+      <main className="flex-1 flex items-center justify-center px-5 pb-10">
+        <Card className="w-full max-w-sm p-6 flex flex-col items-center text-center gap-3">{content}</Card>
+      </main>
+    </Page>
   );
 
   if (error) {
-    return centered(<p style={{ color: S.red, fontFamily: S.mono, fontSize: '12px' }}>{error}</p>);
+    return centered(
+      <>
+        <Mascot mood="shocked" bust className="w-20 h-20" />
+        <p className="font-bold text-danger" role="alert">{error}</p>
+      </>,
+    );
   }
 
   if (room === undefined) {
-    return centered(
-      <div className="w-7 h-7 rounded-full border-2 animate-spin" style={{ borderColor: 'rgba(245,213,71,0.25)', borderTopColor: S.lemon }} />,
+    return (
+      <Page className="items-center justify-center">
+        <Mascot bust className="w-20 h-20 animate-pulse" />
+      </Page>
     );
   }
 
   if (room === null) {
     return centered(
       <>
-        <p style={{ color: S.ink, fontFamily: S.anton, fontSize: '24px' }}>ROOM NOT FOUND</p>
-        <p style={{ color: S.dim, fontFamily: S.mono, fontSize: '12px' }} className="text-center">
-          CHECK THE CODE, OR ASK THE HOST FOR A NEW ONE
-        </p>
-        <button onClick={() => navigate('/online')} className="w-full py-4 rounded-2xl online-btn" style={primaryBtn(true)}>
-          BACK
-        </button>
+        <Mascot mood="shocked" bust className="w-24 h-24" />
+        <h1 className="font-display font-bold text-2xl text-ink">Room not found</h1>
+        <p className="font-semibold text-ink-soft">Check the code, or ask the host for a new one.</p>
+        <Button variant="sun" block onClick={() => navigate('/online?mode=join')}>Try another code</Button>
       </>,
     );
   }
@@ -169,50 +173,44 @@ export function RoomScreen({ user }: Props) {
     if (room.status !== 'lobby') {
       return centered(
         <>
-          <p style={{ color: S.ink, fontFamily: S.anton, fontSize: '24px' }}>GAME IN PROGRESS</p>
-          <p style={{ color: S.dim, fontFamily: S.mono, fontSize: '12px' }} className="text-center">
-            YOU CAN JOIN WHEN THIS ROUND ENDS AND THE HOST RETURNS TO THE LOBBY
-          </p>
+          <Mascot bust className="w-24 h-24" />
+          <h1 className="font-display font-bold text-2xl text-ink">Game in progress</h1>
+          <p className="font-semibold text-ink-soft">You can join when this round ends and the host returns to the lobby.</p>
         </>,
       );
     }
+    const count = Object.keys(room.players).length;
     return centered(
       <>
-        <p style={{ color: S.ink, fontFamily: S.anton, fontSize: '28px', letterSpacing: '0.04em' }}>JOIN THE GAME</p>
-        <p style={{ color: S.dim, fontFamily: S.mono, fontSize: '12px' }}>
-          {Object.keys(room.players).length} PLAYER{Object.keys(room.players).length === 1 ? '' : 'S'} WAITING
-        </p>
+        <Mascot bust className="w-20 h-20" />
+        <h1 className="font-display font-bold text-2xl text-ink">Join room {room.code}</h1>
+        <p className="im-chip">{count} player{count === 1 ? '' : 's'} waiting</p>
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleJoin()}
           maxLength={MAX_NAME_LENGTH}
           placeholder="Your name"
-          className="w-full rounded-xl px-4 py-3 focus:outline-none"
-          style={inputStyle}
+          aria-label="Your name"
+          className="im-input mt-1"
           autoFocus
         />
-        <button
-          onClick={handleJoin}
-          disabled={!name.trim() || joining}
-          className="w-full py-4 rounded-2xl online-btn flex items-center justify-center gap-2 disabled:opacity-40"
-          style={primaryBtn(!!name.trim())}
-        >
-          <LogIn size={18} /> {joining ? 'JOINING…' : 'JOIN'}
-        </button>
-        {joinError && <p style={{ color: S.red, fontFamily: S.mono, fontSize: '12px' }}>{joinError}</p>}
+        <Button variant="sun" size="lg" block onClick={handleJoin} disabled={!name.trim() || joining}>
+          <LogIn size={19} /> {joining ? 'Joining…' : 'Join'}
+        </Button>
+        {joinError && <p className="font-bold text-danger text-sm" role="alert">{joinError}</p>}
       </>,
     );
   }
 
   return (
-    <div className="h-dvh flex flex-col overflow-hidden" style={{ background: S.bg }}>
+    <Page tone={tone} className="h-dvh overflow-hidden">
       {header}
       {room.status === 'lobby' && <Lobby room={room} user={user} categories={categories} />}
       {room.status === 'clues' && <CluePhase room={room} myUid={user.uid} secret={secret} />}
       {room.status === 'voting' && <VotingPhase room={room} myUid={user.uid} secret={secret} />}
       {/* keyed per game so each game's reveal plays fresh */}
-      {room.status === 'results' && <Results key={room.gameNo} room={room} user={user} />}
-    </div>
+      {room.status === 'results' && <Results key={room.gameNo} room={room} user={user} onLeave={() => handleLeave('/')} />}
+    </Page>
   );
 }

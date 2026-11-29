@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react';
 import type { Player } from '../game/types';
 import { GripVertical, Plus, X } from 'lucide-react';
+import { Avatar } from './ui/kit';
 
 interface Props {
   players: Player[];
@@ -11,7 +12,7 @@ export function PlayerListEditor({ players, onChange }: Props) {
   const [newName, setNewName] = useState('');
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
-  const dragNode = useRef<HTMLDivElement | null>(null);
+  const dragNode = useRef<HTMLLIElement | null>(null);
 
   const addPlayer = () => {
     const name = newName.trim();
@@ -50,39 +51,31 @@ export function PlayerListEditor({ players, onChange }: Props) {
     <div className="space-y-3">
       <div className="flex gap-2">
         <input
-          placeholder="Player name"
+          placeholder="Add a player"
+          aria-label="Player name"
           value={newName}
           onChange={(e) => setNewName(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && addPlayer()}
-          className="flex-1 rounded-xl px-4 py-3 text-sm focus:outline-none transition-colors"
-          style={{
-            background: '#14141A',
-            border: '1px solid rgba(245,213,71,0.15)',
-            color: '#F5F2E8',
-            fontFamily: 'Inter, sans-serif',
-          }}
-          onFocus={(e) => (e.currentTarget.style.borderColor = 'rgba(245,213,71,0.50)')}
-          onBlur={(e) => (e.currentTarget.style.borderColor = 'rgba(245,213,71,0.15)')}
+          maxLength={20}
+          className="im-input flex-1 min-w-0"
         />
         <button
           onClick={addPlayer}
           disabled={!newName.trim()}
-          className="flex items-center gap-1.5 px-4 py-3 rounded-xl btn-press disabled:opacity-40 text-sm font-bold"
-          style={{ background: '#F5D547', color: '#14141A', boxShadow: '0 3px 0 #C9AB22' }}
+          className="im-btn im-btn-violet px-4"
+          aria-label="Add player"
         >
-          <Plus size={16} />
+          <Plus size={20} strokeWidth={2.5} />
         </button>
       </div>
 
       {players.length === 0 && (
-        <p className="text-sm text-center py-2" style={{ color: '#5C5848', fontFamily: 'JetBrains Mono, monospace' }}>
-          ADD AT LEAST 3 PLAYERS
-        </p>
+        <p className="text-sm text-center py-2 font-semibold text-ink-soft">Add at least 3 players</p>
       )}
 
-      <div className="space-y-2">
+      <ul className="space-y-2">
         {players.map((p, i) => (
-          <div
+          <li
             key={p.name}
             ref={dragIndex === i ? dragNode : null}
             draggable
@@ -90,46 +83,29 @@ export function PlayerListEditor({ players, onChange }: Props) {
             onDragEnter={() => handleDragEnter(i)}
             onDragOver={(e) => e.preventDefault()}
             onDragEnd={handleDragEnd}
-            className="flex items-center justify-between rounded-xl px-3 py-3 transition-all"
-            style={{
-              background: '#1A1A22',
-              border: dragOverIndex === i && dragIndex !== i
-                ? '1px solid rgba(245,213,71,0.50)'
-                : '1px solid rgba(245,213,71,0.08)',
-            }}
+            className={
+              dragOverIndex === i && dragIndex !== i
+                ? 'flex items-center gap-2.5 rounded-2xl px-3 py-2 bg-brand-50 border-2 border-brand-400'
+                : 'flex items-center gap-2.5 rounded-2xl px-3 py-2 bg-white border border-brand-100'
+            }
           >
-            <div className="flex items-center gap-2.5">
-              <div className="cursor-grab active:cursor-grabbing touch-none select-none" style={{ color: '#5C5848' }}>
-                <GripVertical size={16} />
-              </div>
-              <div
-                className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold"
-                style={{ background: 'rgba(245,213,71,0.08)', color: '#F5D547', fontFamily: 'JetBrains Mono, monospace' }}
-              >
-                {i + 1}
-              </div>
-              <span className="font-medium text-sm" style={{ color: '#F5F2E8', fontFamily: 'Inter, sans-serif' }}>
-                {p.name}
-              </span>
-            </div>
+            <span className="cursor-grab active:cursor-grabbing touch-none select-none text-ink-faint" aria-hidden="true">
+              <GripVertical size={16} />
+            </span>
+            <Avatar name={p.name} size={30} />
+            <span className="flex-1 font-bold text-ink truncate">{p.name}</span>
             <button
               onClick={() => removePlayer(i)}
-              className="w-7 h-7 rounded-full flex items-center justify-center transition-colors btn-press"
-              style={{ background: '#14141A', color: '#5C5848' }}
-              onMouseEnter={(e) => (e.currentTarget.style.color = '#ef4444')}
-              onMouseLeave={(e) => (e.currentTarget.style.color = '#5C5848')}
+              className="w-8 h-8 rounded-xl flex items-center justify-center text-ink-faint hover:bg-danger-soft hover:text-danger"
+              aria-label={`Remove ${p.name}`}
             >
-              <X size={13} />
+              <X size={16} />
             </button>
-          </div>
+          </li>
         ))}
-      </div>
+      </ul>
 
-      {players.length >= 2 && (
-        <p className="text-xs text-center" style={{ color: '#5C5848', fontFamily: 'JetBrains Mono, monospace' }}>
-          DRAG TO REORDER
-        </p>
-      )}
+      {players.length >= 2 && <p className="text-xs text-center font-bold text-ink-faint">Drag to reorder</p>}
     </div>
   );
 }

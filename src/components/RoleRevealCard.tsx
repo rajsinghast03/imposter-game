@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { PlayerRole } from '../game/types';
-import { Eye, UserX, UserCheck, Shuffle, ArrowRight, Users, Lightbulb, Tag } from 'lucide-react';
+import { Eye, Drama, Shuffle, ArrowRight, Users, Lightbulb, Tag, Smartphone } from 'lucide-react';
+import { Page, Button } from './ui/kit';
+import { Mascot } from './ui/Mascot';
 
 interface Props {
   playerName: string;
@@ -10,143 +12,74 @@ interface Props {
   onDone: () => void;
 }
 
-const S = {
-  bg: '#14141A',
-  surface: '#1A1A22',
-  card: '#1E1E28',
-  border: 'rgba(245,213,71,0.10)',
-  lemon: '#F5D547',
-  ink: '#F5F2E8',
-  dim: '#A09A88',
-  fade: '#5C5848',
-  mono: 'JetBrains Mono, monospace' as const,
-  anton: 'Anton, sans-serif' as const,
-  bebas: 'Bebas Neue, sans-serif' as const,
-};
-
 export function RoleRevealCard({ playerName, role, isLast, startingPlayerName, onDone }: Props) {
   const [revealed, setRevealed] = useState(false);
+  const isImp = role.role === 'imposter';
 
   const handleHide = () => {
     setRevealed(false);
     onDone();
   };
 
-  const isImposter = role.role === 'imposter';
-
   return (
-    <div className="min-h-dvh flex flex-col items-center justify-between p-5 safe-top safe-bottom" style={{ background: S.bg }}>
-      <div className="text-center pt-4 animate-fade-in">
-        <p style={{ color: S.fade, fontFamily: S.mono, fontSize: '10px', letterSpacing: '0.12em', marginBottom: '6px' }}>PASS PHONE TO</p>
-        <h2 style={{ fontFamily: S.anton, color: S.ink, fontSize: '36px', letterSpacing: '0.04em' }}>{playerName}</h2>
+    <Page tone="night" className="items-center justify-between px-5 im-safe-top im-safe-bottom">
+      <div className="text-center pt-4 anim-rise">
+        <p className="inline-flex items-center gap-1.5 text-sm font-bold text-white/70"><Smartphone size={15} /> Pass the phone to</p>
+        <h1 className="font-display font-bold text-5xl text-white mt-1 break-words">{playerName}</h1>
         {isLast && startingPlayerName && (
-          <div
-            className="mt-3 inline-flex items-center gap-2 px-4 py-2 rounded-2xl"
-            style={{ background: 'rgba(245,213,71,0.08)', border: '1px solid rgba(245,213,71,0.25)' }}
-          >
-            <Shuffle size={14} style={{ color: S.lemon }} />
-            <div className="text-left">
-              <p style={{ color: S.dim, fontFamily: S.mono, fontSize: '9px', letterSpacing: '0.10em' }}>STARTS DISCUSSION</p>
-              <p style={{ color: S.lemon, fontFamily: S.anton, fontSize: '16px', letterSpacing: '0.04em' }}>{startingPlayerName}</p>
-            </div>
-          </div>
+          <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-3 py-1.5 text-sm font-bold text-white/90">
+            <Shuffle size={14} className="text-sun" /> {startingPlayerName} starts the discussion
+          </p>
         )}
       </div>
 
-      <div className="w-full max-w-sm flex flex-col items-center gap-5">
+      <div className="w-full max-w-sm">
         {!revealed ? (
           <button
             onClick={() => setRevealed(true)}
-            className="w-full aspect-square max-h-72 rounded-3xl flex flex-col items-center justify-center gap-4 btn-press animate-fade-in"
-            style={{ background: S.card, border: '2px dashed rgba(245,213,71,0.20)' }}
+            className="w-full rounded-[2rem] border-2 border-dashed border-white/30 bg-white/5 hover:bg-white/10 py-10 flex flex-col items-center gap-3 transition active:scale-[0.98] anim-rise"
           >
-            <div className="w-20 h-20 rounded-2xl flex items-center justify-center" style={{ background: 'rgba(245,213,71,0.08)' }}>
-              <Eye size={36} style={{ color: S.lemon, opacity: 0.7 }} />
-            </div>
-            <div className="text-center">
-              <div style={{ color: S.ink, fontFamily: S.anton, fontSize: '20px', letterSpacing: '0.05em' }}>TAP TO REVEAL</div>
-              <div style={{ color: S.fade, fontFamily: S.mono, fontSize: '11px', marginTop: '4px' }}>YOUR SECRET ROLE</div>
-            </div>
+            <Mascot bust className="w-24 h-24" />
+            <span className="inline-flex items-center gap-2 font-display font-bold text-2xl text-white"><Eye size={22} /> Tap to reveal</span>
+            <span className="text-sm font-bold text-white/60">Make sure nobody else is looking!</span>
           </button>
         ) : (
-          <div className="w-full animate-bounce-in">
-            <div
-              className="rounded-3xl p-6 text-center"
-              style={isImposter
-                ? { background: 'rgba(239,68,68,0.08)', border: '1.5px solid rgba(239,68,68,0.35)' }
-                : { background: 'rgba(74,222,128,0.06)', border: '1.5px solid rgba(74,222,128,0.30)' }}
-            >
-              <div
-                className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4"
-                style={isImposter ? { background: 'rgba(239,68,68,0.15)' } : { background: 'rgba(74,222,128,0.12)' }}
+          <div className="relative pt-5 animate-bounce-in">
+            <div className="absolute top-0 inset-x-0 flex justify-center z-10">
+              <span
+                className={isImp ? 'inline-flex items-center gap-2 rounded-2xl px-4 py-2 font-display font-bold text-white shadow-float' : 'inline-flex items-center gap-2 rounded-2xl px-4 py-2 font-display font-bold text-brand-900 shadow-float'}
+                style={{ background: isImp ? 'linear-gradient(180deg,#8A62FF,#4A1FB8)' : 'linear-gradient(180deg,#FFE070,#FFC21F)', border: '2px solid rgba(255,255,255,0.35)' }}
               >
-                {isImposter
-                  ? <UserX size={32} style={{ color: '#f87171' }} />
-                  : <UserCheck size={32} style={{ color: '#4ade80' }} />}
-              </div>
-
-              {isImposter ? (
+                {isImp ? <><Drama size={20} /> YOU ARE THE IMPOSTOR</> : 'YOU ARE NOT THE IMPOSTOR'}
+              </span>
+            </div>
+            <div className="rounded-3xl bg-white/95 text-ink text-center px-5 pt-9 pb-6 shadow-float">
+              {isImp ? (
                 <>
-                  <div
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full mb-4"
-                    style={{ background: 'rgba(239,68,68,0.15)', color: '#f87171', fontFamily: S.mono, fontSize: '11px', letterSpacing: '0.06em' }}
-                  >
-                    YOU ARE THE IMPOSTOR
-                  </div>
-                  <div className="space-y-3 text-left">
-                    {role.categoryName && (
-                      <div className="rounded-xl p-3 flex items-center gap-3" style={{ background: 'rgba(0,0,0,0.25)' }}>
-                        <Tag size={14} style={{ color: S.dim, flexShrink: 0 }} />
-                        <div>
-                          <div style={{ color: S.fade, fontFamily: S.mono, fontSize: '9px', letterSpacing: '0.10em', marginBottom: '2px' }}>CATEGORY</div>
-                          <div style={{ color: S.dim, fontFamily: 'Inter, sans-serif', fontSize: '14px', fontWeight: 600 }}>{role.categoryName}</div>
-                        </div>
-                      </div>
-                    )}
+                  <p className="font-display font-bold text-3xl text-brand-900">Blend in!</p>
+                  <p className="font-semibold text-ink-soft">You don't know the word. Don't get caught.</p>
+                  <div className="mt-3 flex flex-col items-center gap-2">
                     {role.hint && (
-                      <div className="rounded-xl p-3 flex items-center gap-3" style={{ background: 'rgba(0,0,0,0.25)' }}>
-                        <Lightbulb size={14} style={{ color: S.lemon, flexShrink: 0 }} />
-                        <div>
-                          <div style={{ color: S.fade, fontFamily: S.mono, fontSize: '9px', letterSpacing: '0.10em', marginBottom: '2px' }}>HINT WORD</div>
-                          <div style={{ color: S.lemon, fontFamily: S.anton, fontSize: '22px', letterSpacing: '0.03em' }}>{role.hint}</div>
-                        </div>
-                      </div>
+                      <span className="inline-flex items-center gap-1.5 rounded-2xl px-4 py-2 font-display font-bold text-lg text-sun-text" style={{ background: 'linear-gradient(180deg,#FFF2B8,#FFE07A)' }}>
+                        <Lightbulb size={18} className="text-sun-edge" /> Hint: {role.hint}
+                      </span>
+                    )}
+                    {role.categoryName && (
+                      <span className="inline-flex items-center gap-1.5 rounded-2xl px-3 py-1.5 font-bold text-brand-800 bg-brand-100"><Tag size={15} /> {role.categoryName}</span>
                     )}
                     {role.coImposterNames && role.coImposterNames.length > 0 && (
-                      <div className="rounded-xl p-3 flex items-center gap-3" style={{ background: 'rgba(239,68,68,0.08)' }}>
-                        <Users size={14} style={{ color: '#f87171', flexShrink: 0 }} />
-                        <div>
-                          <div style={{ color: S.fade, fontFamily: S.mono, fontSize: '9px', letterSpacing: '0.10em', marginBottom: '2px' }}>CO-IMPOSTORS</div>
-                          <div style={{ color: '#f87171', fontFamily: 'Inter, sans-serif', fontSize: '13px', fontWeight: 600 }}>{role.coImposterNames.join(', ')}</div>
-                        </div>
-                      </div>
+                      <span className="inline-flex items-center gap-1.5 rounded-2xl px-3 py-1.5 font-bold text-danger bg-danger-soft"><Users size={15} /> With {role.coImposterNames.join(', ')}</span>
                     )}
-                    <p style={{ color: 'rgba(239,68,68,0.55)', fontFamily: S.mono, fontSize: '10px', textAlign: 'center', letterSpacing: '0.06em' }}>BLEND IN. DON'T GET CAUGHT!</p>
                   </div>
                 </>
               ) : (
                 <>
-                  <div
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full mb-4"
-                    style={{ background: 'rgba(74,222,128,0.12)', color: '#4ade80', fontFamily: S.mono, fontSize: '11px', letterSpacing: '0.06em' }}
-                  >
-                    YOU ARE NOT THE IMPOSTOR
-                  </div>
-                  <div className="space-y-3 text-left">
-                    <div className="rounded-xl p-3 flex items-center gap-3" style={{ background: 'rgba(0,0,0,0.25)' }}>
-                      <Tag size={14} style={{ color: S.dim, flexShrink: 0 }} />
-                      <div>
-                        <div style={{ color: S.fade, fontFamily: S.mono, fontSize: '9px', letterSpacing: '0.10em', marginBottom: '2px' }}>CATEGORY</div>
-                        <div style={{ color: S.dim, fontFamily: 'Inter, sans-serif', fontSize: '14px', fontWeight: 600 }}>{role.categoryName}</div>
-                      </div>
-                    </div>
-                    <div className="rounded-xl p-3 text-center" style={{ background: 'rgba(0,0,0,0.25)' }}>
-                      <div style={{ color: S.fade, fontFamily: S.mono, fontSize: '9px', letterSpacing: '0.10em', marginBottom: '6px' }}>SECRET WORD</div>
-                      <div style={{ color: S.ink, fontFamily: S.anton, fontSize: '36px', letterSpacing: '0.04em' }}>{role.word}</div>
-                    </div>
-                    <p style={{ color: 'rgba(74,222,128,0.50)', fontFamily: S.mono, fontSize: '10px', textAlign: 'center', letterSpacing: '0.06em' }}>FIND THE IMPOSTOR. DON'T REVEAL THE WORD!</p>
-
-                  </div>
+                  <p className="font-display font-semibold text-lg text-ink-soft">Secret Word:</p>
+                  <p className="font-display font-bold text-5xl text-brand-900 leading-tight break-words">{role.word}</p>
+                  {role.categoryName && (
+                    <span className="mt-2 inline-flex items-center gap-1.5 rounded-2xl px-3 py-1.5 font-bold text-brand-800 bg-brand-100"><Tag size={15} /> {role.categoryName}</span>
+                  )}
+                  <p className="mt-3 text-sm font-bold text-ink-faint">Find the impostor — don't say the word!</p>
                 </>
               )}
             </div>
@@ -154,21 +87,15 @@ export function RoleRevealCard({ playerName, role, isLast, startingPlayerName, o
         )}
       </div>
 
-      {revealed ? (
-        <button
-          onClick={handleHide}
-          className="w-full max-w-sm py-4 px-6 rounded-2xl btn-press flex items-center justify-center gap-2"
-          style={{ background: S.lemon, color: '#14141A', boxShadow: '0 4px 0 #C9AB22', fontFamily: S.anton, letterSpacing: '0.06em', fontSize: '18px' }}
-        >
-          {isLast ? <>START DISCUSSION <ArrowRight size={18} /></> : <>DONE — PASS THE PHONE <ArrowRight size={16} /></>}
-        </button>
-      ) : (
-        <div className="flex gap-1.5">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="w-2 h-2 rounded-full" style={{ background: S.fade }} />
-          ))}
-        </div>
-      )}
-    </div>
+      <div className="w-full max-w-sm pb-2">
+        {revealed ? (
+          <Button variant="sun" size="lg" block onClick={handleHide}>
+            {isLast ? <>Start Discussion <ArrowRight size={20} /></> : <>Done — pass the phone <ArrowRight size={18} /></>}
+          </Button>
+        ) : (
+          <p className="text-center text-sm font-bold text-white/50">Only {playerName} should look</p>
+        )}
+      </div>
+    </Page>
   );
 }

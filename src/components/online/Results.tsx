@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { User } from 'firebase/auth';
-import { Trophy, Skull, RotateCcw } from 'lucide-react';
+import { Trophy, RotateCcw, Home, Crown, ChevronDown } from 'lucide-react';
 import type { Room, RoomResult } from '../../online/types';
 import { playerName, REVEAL_DURATION_MS } from '../../online/types';
 import { backToLobby } from '../../online/roomRepo';
 import { recordOnlineGame } from '../../lib/scoresRepo';
 import { RevealSequence } from './RevealSequence';
-import { S, primaryBtn } from '../../online/style';
+import { Card, Button, Avatar, Confetti } from '../ui/kit';
+import { Mascot } from '../ui/Mascot';
+import { cx } from '../ui/cx';
 
 interface Props {
   room: Room;
   user: User;
+  onLeave: () => void;
 }
 
 /** ms since the host revealed, or null if the reveal is too old (or unknown) to animate. */
@@ -20,7 +23,7 @@ function revealElapsed(result: RoomResult): number | null {
   return elapsed < REVEAL_DURATION_MS - 1000 ? Math.max(0, elapsed) : null;
 }
 
-export function Results({ room, user }: Props) {
+export function Results({ room, user, onLeave }: Props) {
   const myUid = user.uid;
   const [error, setError] = useState<string | null>(null);
   const [statsSaved, setStatsSaved] = useState<'saved' | 'failed' | null>(null);
@@ -65,123 +68,137 @@ export function Results({ room, user }: Props) {
   const played = room.order.includes(myUid);
   const iWasImposter = result.imposterUids.includes(myUid);
   const iWon = played && (iWasImposter ? !civiliansWon : civiliansWon);
-  const accent = civiliansWon ? S.green : S.red;
   const impostorNames = result.imposterUids.map((uid) => playerName(room, uid)).join(' & ');
+  const wonThisRound = (uid: string) => civiliansWon !== result.imposterUids.includes(uid);
 
   const verdict = result.accusedUid
     ? `${playerName(room, result.accusedUid)} was voted out — ${result.imposterUids.includes(result.accusedUid) ? 'and was the impostor!' : 'but was innocent.'}`
     : 'The vote was tied — nobody was voted out.';
 
-  const tiles = [...room.order].sort((a, b) => (result.tally[b] ?? 0) - (result.tally[a] ?? 0));
+  // Room leaderboard (falls back to this round's points for rooms without scores yet).
+  const scores = room.scores ?? {};
+  const board = room.order
+    .map((uid) => ({ uid, pts: scores[uid] ?? (wonThisRound(uid) ? 3 : 1) }))
+    .sort((a, b) => b.pts - a.pts);
+
   const clueOf = (uid: string) => room.clues.find((c) => c.uid === uid);
   const votersOf = (uid: string) =>
     Object.entries(room.votes).filter(([, s]) => s === uid).map(([v]) => (v === myUid ? 'you' : playerName(room, v)));
 
   return (
-    <>
-      <div className="flex-1 min-h-0 overflow-y-auto online-scroll px-4 py-3 space-y-2.5 max-w-md w-full mx-auto anim-rise">
-        {/* Verdict */}
-        <section
-          className="rounded-2xl px-4 py-3 flex items-center gap-3"
-          style={{ background: `${accent}14`, border: `1.5px solid ${accent}55` }}
-        >
-          <div className="w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0" style={{ background: `${accent}1f` }}>
-            {civiliansWon ? <Trophy size={26} style={{ color: accent }} /> : <Skull size={26} style={{ color: accent }} />}
+    <div className="flex-1 min-h-0 flex flex-col relative">
+      <Confetti pieces={civiliansWon ? 34 : 22} />
+      <div className="flex-1 min-h-0 overflow-y-auto im-scroll px-4 sm:px-6 relative">
+        <div className="max-w-5xl mx-auto grid md:grid-cols-[0.9fr_1.1fr] items-center gap-2 md:gap-8 py-2 md:py-6">
+          {/* Visual */}
+          <div className="flex justify-center relative">
+            <div className="absolute w-44 h-44 md:w-80 md:h-80 rounded-full bg-sun/30 blur-3xl" />
+            {civiliansWon ? (
+              <div className="relative flex flex-col items-center anim-stamp">
+                <Trophy className="w-24 h-24 md:w-44 md:h-44 text-sun-deep drop-shadow-[0_10px_20px_rgba(217,154,0,0.45)]" fill="#FFD84D" strokeWidth={1.4} />
+              </div>
+            ) : (
+              <Mascot mood="happy" className="relative w-28 h-32 md:w-72 md:h-80 animate-float" />
+            )}
           </div>
-          <div className="min-w-0">
-            <p style={{ color: accent, fontFamily: S.anton, fontSize: '24px', letterSpacing: '0.04em', lineHeight: 1.1 }}>
-              {civiliansWon ? 'PLAYERS WIN!' : result.imposterUids.length > 1 ? 'IMPOSTORS WIN!' : 'IMPOSTOR WINS!'}
+
+          {/* Content */}
+          <div className="text-center md:text-left anim-rise">
+            <h1 className="font-display font-bold text-5xl md:text-6xl text-brand-900">Game Over!</h1>
+            <p className="mt-1 font-display font-semibold text-xl md:text-2xl text-ink">
+              The Impostor{result.imposterUids.length > 1 ? 's were' : ' was'}: <span className="text-brand-600">{impostorNames}</span>
+            </p>
+            <p className="mt-1 font-semibold text-ink-soft">{verdict}</p>
+            <div className="mt-3 flex flex-wrap justify-center md:justify-start items-center gap-2">
+              <span className={civiliansWon ? 'im-chip !bg-ok-soft !text-ok' : 'im-chip !bg-danger-soft !text-danger'}>
+                {civiliansWon ? 'Players win!' : result.imposterUids.length > 1 ? 'Impostors win!' : 'Impostor wins!'}
+              </span>
               {played && (
-                <span className="ml-2 align-middle rounded-full px-2 py-0.5" style={{ fontFamily: S.mono, fontSize: '10px', background: iWon ? S.lemon : S.surface, color: iWon ? '#14141A' : S.dim }}>
-                  {iWon ? 'YOU WON' : 'YOU LOST'}
+                <span className={iWon ? 'im-chip !bg-sun !text-sun-text' : 'im-chip'}>{iWon ? 'You won 🎉' : 'You lost'}</span>
+              )}
+              {played && (
+                <span className="text-xs font-bold text-ink-faint">
+                  {user.isAnonymous ? 'Sign in with Google to save your stats'
+                    : statsSaved === 'saved' ? `+${iWon ? 3 : 1} added to your stats`
+                    : statsSaved === 'failed' ? "Couldn't save to your stats"
+                    : 'Saving to your stats…'}
                 </span>
               )}
-            </p>
-            <p style={{ color: S.dim, fontFamily: S.inter, fontSize: '13px', lineHeight: 1.35 }}>{verdict}</p>
-          </div>
-        </section>
+            </div>
 
-        {/* Word + impostor */}
-        <div className="grid grid-cols-2 gap-2">
-          <div className="rounded-2xl px-3 py-2.5 text-center" style={{ background: S.card, border: `1px solid ${S.border}` }}>
-            <p style={{ color: S.fade, fontFamily: S.mono, fontSize: '9px', letterSpacing: '0.12em' }}>SECRET WORD</p>
-            <p className="truncate" style={{ color: S.lemon, fontFamily: S.anton, fontSize: '21px' }}>{result.secretWord}</p>
-            <p className="truncate" style={{ color: S.fade, fontFamily: S.mono, fontSize: '9px' }}>{result.categoryName.toUpperCase()}</p>
-          </div>
-          <div className="rounded-2xl px-3 py-2.5 text-center" style={{ background: S.card, border: '1px solid rgba(239,68,68,0.30)' }}>
-            <p style={{ color: S.fade, fontFamily: S.mono, fontSize: '9px', letterSpacing: '0.12em' }}>
-              IMPOSTOR{result.imposterUids.length > 1 ? 'S' : ''}
-            </p>
-            <p className="truncate" style={{ color: S.red, fontFamily: S.anton, fontSize: '21px' }}>{impostorNames}</p>
-            <p style={{ color: S.fade, fontFamily: S.mono, fontSize: '9px' }}>{civiliansWon ? 'CAUGHT' : 'GOT AWAY'}</p>
-          </div>
-        </div>
+            {/* Leaderboard */}
+            <Card className="mt-4 p-2 text-left">
+              <ol>
+                {board.map(({ uid, pts }, i) => (
+                  <li key={uid} className={cx('flex items-center gap-3 px-3 py-2 rounded-2xl', uid === myUid && 'bg-brand-50')}>
+                    <span className="w-5 text-center font-display font-bold text-ink-soft">{i + 1}</span>
+                    {i === 0 ? <Crown size={20} className="text-sun-deep" fill="currentColor" /> : <span className="w-5" />}
+                    <Avatar name={playerName(room, uid)} size={32} />
+                    <span className="font-bold text-ink truncate">
+                      {playerName(room, uid)}
+                      {result.imposterUids.includes(uid) && <span className="ml-1.5 text-[10px] font-extrabold text-danger align-middle">IMPOSTOR</span>}
+                    </span>
+                    <span className={cx('ml-auto text-xs font-extrabold', wonThisRound(uid) ? 'text-ok' : 'text-ink-faint')}>
+                      +{wonThisRound(uid) ? 3 : 1}
+                    </span>
+                    <span className="w-16 text-right font-display font-bold text-ink">{pts} {pts === 1 ? 'pt' : 'pts'}</span>
+                  </li>
+                ))}
+              </ol>
+            </Card>
 
-        {/* Everyone: clue + votes received */}
-        <div className="grid grid-cols-2 gap-2">
-          {tiles.map((uid) => {
-            const isImp = result.imposterUids.includes(uid);
-            const votes = result.tally[uid] ?? 0;
-            const clue = clueOf(uid);
-            const by = votersOf(uid);
-            return (
-              <div
-                key={uid}
-                className="rounded-2xl p-2.5 flex flex-col"
-                style={{ background: S.card, border: `1px solid ${isImp ? 'rgba(239,68,68,0.45)' : S.border}` }}
-              >
-                <div className="flex items-center gap-1.5">
-                  <span className="truncate" style={{ color: isImp ? S.red : S.ink, fontFamily: S.inter, fontWeight: 700, fontSize: '14px' }}>
-                    {playerName(room, uid)}
-                  </span>
-                  {uid === myUid && <span style={{ color: S.fade, fontFamily: S.mono, fontSize: '9px' }}>YOU</span>}
-                  <span className="ml-auto flex-shrink-0" style={{ color: votes ? S.lemon : S.fade, fontFamily: S.anton, fontSize: '17px' }}>
-                    {votes}<span style={{ fontFamily: S.mono, fontSize: '9px', marginLeft: '2px' }}>VOTE{votes === 1 ? '' : 'S'}</span>
-                  </span>
-                </div>
-                {isImp && <span style={{ color: S.red, fontFamily: S.mono, fontSize: '9px', letterSpacing: '0.1em' }}>IMPOSTOR</span>}
-                <p className="mt-0.5 line-clamp-2" style={{ color: clue?.skipped ? S.fade : S.dim, fontFamily: S.inter, fontSize: '12px', fontStyle: clue?.skipped ? 'italic' : 'normal', wordBreak: 'break-word' }}>
-                  {!clue ? '—' : clue.skipped ? (clue.timedOut ? '⏱ ran out of time' : 'skipped') : `“${clue.text}”`}
-                </p>
-                {by.length > 0 && (
-                  <p className="mt-auto pt-1 truncate" style={{ color: S.fade, fontFamily: S.mono, fontSize: '9px' }}>
-                    ← {by.join(', ').toUpperCase()}
-                  </p>
-                )}
+            {/* Round details */}
+            <details className="mt-3 im-card p-3 text-left group">
+              <summary className="cursor-pointer list-none flex items-center font-display font-semibold text-ink">
+                Round details · word was <span className="ml-1 text-brand-600">{result.secretWord}</span>
+                <ChevronDown size={18} className="ml-auto text-ink-faint transition-transform group-open:rotate-180" />
+              </summary>
+              <div className="mt-3 grid sm:grid-cols-2 gap-2">
+                {[...room.order].sort((a, b) => (result.tally[b] ?? 0) - (result.tally[a] ?? 0)).map((uid) => {
+                  const clue = clueOf(uid);
+                  const votes = result.tally[uid] ?? 0;
+                  const by = votersOf(uid);
+                  return (
+                    <div key={uid} className={cx('im-tile p-2.5', result.imposterUids.includes(uid) && '!border-danger/40')}>
+                      <div className="flex items-center gap-2">
+                        <span className={cx('font-bold truncate', result.imposterUids.includes(uid) ? 'text-danger' : 'text-ink')}>{playerName(room, uid)}</span>
+                        <span className="ml-auto font-display font-bold text-brand-700">{votes} vote{votes === 1 ? '' : 's'}</span>
+                      </div>
+                      <p className={cx('text-sm font-semibold text-ink-soft break-words', clue?.skipped && 'italic')}>
+                        {!clue ? '—' : clue.skipped ? (clue.timedOut ? '⏱ Ran out of time' : 'Skipped') : `“${clue.text}”`}
+                      </p>
+                      {by.length > 0 && <p className="text-[11px] font-bold text-ink-faint truncate">← {by.join(', ')}</p>}
+                    </div>
+                  );
+                })}
               </div>
-            );
-          })}
-        </div>
+              <p className="mt-2 text-xs font-bold text-ink-faint">Category: {result.categoryName}</p>
+            </details>
 
-        {played && (
-          <p className="text-center" style={{ color: statsSaved === 'failed' ? S.red : S.fade, fontFamily: S.mono, fontSize: '10px', letterSpacing: '0.06em' }}>
-            {user.isAnonymous ? 'SIGN IN WITH GOOGLE TO SAVE YOUR STATS'
-              : statsSaved === 'saved' ? `+${iWon ? 3 : 1} POINTS ADDED TO YOUR STATS`
-              : statsSaved === 'failed' ? "COULDN'T SAVE THIS GAME TO YOUR STATS"
-              : 'SAVING TO YOUR STATS…'}
-          </p>
-        )}
-        {error && <p className="text-center" style={{ color: S.red, fontFamily: S.mono, fontSize: '12px' }}>{error}</p>}
-      </div>
-
-      <div className="px-4 pt-2.5 pb-4" style={{ borderTop: `1px solid ${S.border}`, background: S.bg }}>
-        <div className="max-w-md mx-auto">
-          {isHost ? (
-            <button
-              onClick={() => backToLobby(room.code).catch((e) => setError((e as Error).message))}
-              className="w-full py-3.5 rounded-2xl online-btn flex items-center justify-center gap-2"
-              style={primaryBtn(true)}
-            >
-              <RotateCcw size={18} /> PLAY AGAIN
-            </button>
-          ) : (
-            <p className="text-center py-2 flex items-center justify-center gap-2" style={{ color: S.dim, fontFamily: S.mono, fontSize: '12px' }}>
-              <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: S.lemon }} />
-              WAITING FOR HOST TO START THE NEXT GAME…
-            </p>
-          )}
+            {error && <p className="mt-3 font-bold text-danger" role="alert">{error}</p>}
+          </div>
         </div>
       </div>
-    </>
+
+      <div className="px-4 sm:px-6 pt-2 im-safe-bottom relative">
+        <div className="max-w-5xl mx-auto md:grid md:grid-cols-[0.9fr_1.1fr] md:gap-8">
+          <div className="hidden md:block" />
+          <div className="grid grid-cols-2 gap-3">
+            {isHost ? (
+              <Button variant="violet" size="lg" onClick={() => backToLobby(room.code).catch((e) => setError((e as Error).message))}>
+                <RotateCcw size={19} /> Play Again
+              </Button>
+            ) : (
+              <div className="flex items-center justify-center gap-2 rounded-2xl bg-white/70 border border-white px-3 text-sm font-bold text-ink-soft text-center">
+                <span className="w-2 h-2 rounded-full bg-brand-500 animate-pulse flex-shrink-0" /> Waiting for host…
+              </div>
+            )}
+            <Button variant="white" size="lg" onClick={onLeave}>
+              <Home size={19} /> Back Home
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }

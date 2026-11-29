@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { User } from 'firebase/auth';
-import { ArrowLeft, Plus, LogIn } from 'lucide-react';
+import { PlusCircle, LogIn, Users } from 'lucide-react';
 import { createRoom, joinRoom, normalizeCode, DEFAULT_ONLINE_SETTINGS } from '../online/roomRepo';
 import { loadOnlineName, saveOnlineName } from '../online/useRoom';
 import { loadOnlineSettings } from '../online/settings';
 import { MAX_NAME_LENGTH } from '../online/types';
 import { useCategories } from '../hooks/useCategories';
-import { S, sectionTitle, inputStyle, primaryBtn } from '../online/style';
+import { Page, TopBar, Card, Button, Avatar } from '../components/ui/kit';
+import { Mascot } from '../components/ui/Mascot';
 
 interface Props {
   user: User;
@@ -15,6 +16,8 @@ interface Props {
 
 export function OnlineHomeScreen({ user }: Props) {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const joinFirst = params.get('mode') === 'join';
   const [name, setName] = useState(() => loadOnlineName(user));
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState<'create' | 'join' | null>(null);
@@ -23,6 +26,7 @@ export function OnlineHomeScreen({ user }: Props) {
   const { official, custom, loading: categoriesLoading } = useCategories(user);
 
   const nameOk = name.trim().length > 0;
+  const codeOk = code.length === 5;
 
   const handleCreate = async () => {
     if (!nameOk || categoriesLoading) return;
@@ -57,78 +61,93 @@ export function OnlineHomeScreen({ user }: Props) {
     }
   };
 
+  const hostCard = (
+    <Card className="p-5 flex flex-col" key="host">
+      <div className="flex items-center gap-2">
+        <span className="w-10 h-10 rounded-2xl bg-sun/30 text-sun-edge flex items-center justify-center"><PlusCircle size={20} /></span>
+        <div>
+          <h2 className="font-display font-bold text-lg text-ink leading-tight">Host a game</h2>
+          <p className="text-sm font-semibold text-ink-soft">Create a room, share the code</p>
+        </div>
+      </div>
+      <Button
+        variant="sun"
+        size="lg"
+        block
+        className="mt-4"
+        onClick={handleCreate}
+        disabled={!nameOk || busy !== null || categoriesLoading}
+      >
+        <PlusCircle size={20} /> {busy === 'create' ? 'Creating…' : categoriesLoading ? 'Loading…' : 'Create Room'}
+      </Button>
+    </Card>
+  );
+
+  const joinCard = (
+    <Card className="p-5 flex flex-col" key="join">
+      <div className="flex items-center gap-2">
+        <span className="w-10 h-10 rounded-2xl bg-brand-100 text-brand-700 flex items-center justify-center"><Users size={20} /></span>
+        <div>
+          <h2 className="font-display font-bold text-lg text-ink leading-tight">Join a game</h2>
+          <p className="text-sm font-semibold text-ink-soft">Enter the code from your host</p>
+        </div>
+      </div>
+      <div className="mt-4 flex gap-2">
+        <input
+          value={code}
+          onChange={(e) => setCode(normalizeCode(e.target.value))}
+          onKeyDown={(e) => e.key === 'Enter' && handleJoin()}
+          placeholder="ROOM CODE"
+          aria-label="Room code"
+          autoFocus={joinFirst}
+          autoCapitalize="characters"
+          autoComplete="off"
+          className="im-input flex-1 min-w-0 text-center font-display !font-bold tracking-[0.3em] !text-xl uppercase"
+        />
+        <Button variant="violet" onClick={handleJoin} disabled={!nameOk || !codeOk || busy !== null} className="px-5">
+          <LogIn size={18} /> {busy === 'join' ? '…' : 'Join'}
+        </Button>
+      </div>
+    </Card>
+  );
+
   return (
-    <div className="min-h-dvh flex flex-col" style={{ background: S.bg }}>
-      <div className="flex items-center gap-3 px-4 pb-2.5" style={{ borderBottom: `1px solid ${S.border}`, paddingTop: 'max(env(safe-area-inset-top), 10px)' }}>
-        <button
-          onClick={() => navigate('/')}
-          className="w-10 h-10 rounded-xl flex items-center justify-center online-btn"
-          style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.dim }}
-          aria-label="Back"
-        >
-          <ArrowLeft size={18} />
-        </button>
-        <h1 style={{ fontFamily: S.anton, color: S.ink, letterSpacing: '0.05em', fontSize: '20px' }}>
-          PLAY ONLINE
-        </h1>
-      </div>
-
-      <div className="flex-1 px-4 py-4 space-y-4 max-w-md w-full mx-auto">
-        <section className="rounded-2xl p-4" style={{ background: S.card, border: `1px solid ${S.border}` }}>
-          <h2 style={sectionTitle} className="mb-3">YOUR NAME</h2>
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            maxLength={MAX_NAME_LENGTH}
-            placeholder="What should friends call you?"
-            className="w-full rounded-xl px-4 py-3 focus:outline-none"
-            style={inputStyle}
-          />
-        </section>
-
-        <section className="rounded-2xl p-4 space-y-3" style={{ background: S.card, border: `1px solid ${S.border}` }}>
-          <h2 style={sectionTitle}>HOST A GAME</h2>
-          <p style={{ color: S.dim, fontFamily: S.mono, fontSize: '11px' }}>
-            CREATE A ROOM AND SHARE THE CODE WITH FRIENDS
-          </p>
-          <button
-            onClick={handleCreate}
-            disabled={!nameOk || busy !== null || categoriesLoading}
-            className="w-full py-4 rounded-2xl online-btn flex items-center justify-center gap-2 disabled:opacity-40"
-            style={primaryBtn(nameOk)}
-          >
-            <Plus size={18} /> {busy === 'create' ? 'CREATING…' : categoriesLoading ? 'LOADING…' : 'CREATE ROOM'}
-          </button>
-        </section>
-
-        <section className="rounded-2xl p-4 space-y-3" style={{ background: S.card, border: `1px solid ${S.border}` }}>
-          <h2 style={sectionTitle}>JOIN A GAME</h2>
-          <div className="flex gap-2">
-            <input
-              value={code}
-              onChange={(e) => setCode(normalizeCode(e.target.value))}
-              onKeyDown={(e) => e.key === 'Enter' && handleJoin()}
-              placeholder="ROOM CODE"
-              className="flex-1 min-w-0 rounded-xl px-4 py-3 focus:outline-none text-center"
-              style={{ ...inputStyle, fontFamily: S.mono, letterSpacing: '0.3em', fontSize: '18px' }}
-              autoCapitalize="characters"
-              autoComplete="off"
-            />
-            <button
-              onClick={handleJoin}
-              disabled={!nameOk || code.length !== 5 || busy !== null}
-              className="px-5 rounded-xl online-btn flex items-center gap-2 disabled:opacity-50"
-              style={{ background: S.lemon, color: '#14141A', boxShadow: '0 3px 0 #C9AB22', fontFamily: S.anton, letterSpacing: '0.06em', fontSize: '16px' }}
-            >
-              <LogIn size={16} strokeWidth={2.5} /> {busy === 'join' ? '…' : 'JOIN'}
-            </button>
+    <Page>
+      <TopBar onBack={() => navigate('/')} />
+      <main className="flex-1 px-4 sm:px-6 py-3">
+        <div className="max-w-3xl mx-auto">
+          <div className="flex items-center gap-3 mb-4">
+            <Mascot bust className="w-16 h-16 flex-shrink-0" />
+            <div>
+              <h1 className="font-display font-bold text-3xl text-brand-900 leading-tight">Play Online</h1>
+              <p className="font-semibold text-ink-soft">Everyone joins from their own phone</p>
+            </div>
           </div>
-        </section>
 
-        {error && (
-          <p className="text-center" style={{ color: S.red, fontFamily: S.mono, fontSize: '12px' }}>{error}</p>
-        )}
-      </div>
-    </div>
+          <Card className="p-5 mb-4">
+            <label htmlFor="online-name" className="im-label">Your name</label>
+            <div className="mt-2 flex items-center gap-3">
+              <Avatar name={name || '?'} size={44} />
+              <input
+                id="online-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                maxLength={MAX_NAME_LENGTH}
+                placeholder="What should friends call you?"
+                className="im-input"
+              />
+            </div>
+          </Card>
+
+          <div className="grid md:grid-cols-2 gap-4">
+            {joinFirst ? [joinCard, hostCard] : [hostCard, joinCard]}
+          </div>
+
+          {error && (
+            <p className="mt-4 text-center font-bold text-danger bg-danger-soft rounded-2xl px-4 py-2.5" role="alert">{error}</p>
+          )}
+        </div>
+      </main>
+    </Page>
   );
 }

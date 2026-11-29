@@ -1,9 +1,9 @@
-import { UserX } from 'lucide-react';
+import { Drama, Lightbulb, Tag, Users } from 'lucide-react';
 import type { PlayerSecret } from '../../online/types';
-import { S } from '../../online/style';
 
 interface Props {
   secret: PlayerSecret | null;
+  /** A slim one-line version (voting screen). */
   compact?: boolean;
 }
 
@@ -11,54 +11,82 @@ interface Props {
 export function RoleBanner({ secret, compact = false }: Props) {
   if (!secret) {
     return (
-      <div className="rounded-2xl px-4 py-3" style={{ background: S.card, border: `1px solid ${S.border}` }}>
-        <p style={{ color: S.dim, fontFamily: S.mono, fontSize: '12px' }}>LOADING YOUR ROLE…</p>
-      </div>
+      <div className="im-card-night px-4 py-3 text-center font-bold text-white/70">Loading your role…</div>
     );
   }
 
-  if (secret.role === 'imposter') {
-    const extras = [
-      secret.categoryName && ['CATEGORY', secret.categoryName],
-      secret.hint && ['HINT', secret.hint],
-      secret.coImposterNames?.length && ['PARTNER', secret.coImposterNames.join(', ')],
-    ].filter(Boolean) as [string, string][];
+  const isImp = secret.role === 'imposter';
+
+  if (compact) {
     return (
-      <div
-        className="rounded-2xl px-4 py-2.5 flex items-center gap-3"
-        style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.35)' }}
-      >
-        <UserX size={compact ? 22 : 28} style={{ color: S.red }} className="flex-shrink-0" />
-        <div className="min-w-0 flex-1">
-          <p style={{ color: S.red, fontFamily: S.anton, fontSize: compact ? '18px' : '22px', letterSpacing: '0.04em', lineHeight: 1.1 }}>
-            YOU ARE THE IMPOSTOR
-          </p>
-          {extras.length > 0 ? (
-            <p className="truncate" style={{ color: S.dim, fontFamily: S.mono, fontSize: '11px' }}>
-              {extras.map(([k, v], i) => (
-                <span key={k}>{i > 0 && ' · '}{k}: <span style={{ color: S.ink }}>{v}</span></span>
-              ))}
-            </p>
-          ) : (
-            <p style={{ color: S.fade, fontFamily: S.mono, fontSize: '11px' }}>NO CLUES — BLEND IN!</p>
-          )}
-        </div>
+      <div className="im-card-night px-4 py-2.5 flex items-center gap-2.5">
+        {isImp ? (
+          <>
+            <Drama size={20} className="text-[#FF8FA3] flex-shrink-0" />
+            <span className="font-display font-bold text-[#FF8FA3]">You are the impostor</span>
+            {secret.hint && <span className="ml-auto truncate text-sm font-bold text-white/80">Hint: {secret.hint}</span>}
+          </>
+        ) : (
+          <>
+            <span className="text-sm font-bold text-white/70">Your word</span>
+            <span className="font-display font-bold text-xl text-sun truncate">{secret.word}</span>
+            {secret.categoryName && <span className="ml-auto truncate text-xs font-bold text-white/60">{secret.categoryName}</span>}
+          </>
+        )}
       </div>
     );
   }
 
   return (
-    <div
-      className="rounded-2xl px-4 py-2.5 flex items-baseline gap-3"
-      style={{ background: S.card, border: '1px solid rgba(245,213,71,0.30)' }}
-    >
-      <div className="min-w-0 flex-1">
-        <p style={{ color: S.fade, fontFamily: S.mono, fontSize: '10px', letterSpacing: '0.1em' }}>
-          SECRET WORD{secret.categoryName ? ` · ${secret.categoryName.toUpperCase()}` : ''}
-        </p>
-        <p className="text-lemon-glow truncate" style={{ fontFamily: S.anton, fontSize: compact ? '22px' : '28px', letterSpacing: '0.03em', lineHeight: 1.15 }}>
-          {secret.word}
-        </p>
+    <div className="relative pt-5">
+      {/* Ribbon */}
+      <div className="absolute top-0 inset-x-0 flex justify-center z-10">
+        <span
+          className={
+            isImp
+              ? 'inline-flex items-center gap-2 rounded-2xl px-4 py-2 font-display font-bold text-white shadow-float'
+              : 'inline-flex items-center gap-2 rounded-2xl px-4 py-2 font-display font-bold text-brand-900 shadow-float'
+          }
+          style={{ background: isImp ? 'linear-gradient(180deg,#8A62FF,#4A1FB8)' : 'linear-gradient(180deg,#FFE070,#FFC21F)', border: '2px solid rgba(255,255,255,0.35)' }}
+        >
+          {isImp ? <><Drama size={20} /> YOU ARE THE IMPOSTOR</> : <>FIND THE IMPOSTOR</>}
+        </span>
+      </div>
+
+      <div className="rounded-3xl bg-white/95 text-ink text-center px-5 pt-8 pb-5 shadow-float">
+        {isImp ? (
+          <>
+            <p className="font-display font-semibold text-lg text-ink-soft">You don't know the word</p>
+            <p className="font-display font-bold text-3xl sm:text-4xl text-brand-900 leading-tight">Blend in!</p>
+            <div className="mt-3 flex flex-wrap justify-center gap-2">
+              {secret.hint && (
+                <span className="inline-flex items-center gap-1.5 rounded-2xl px-4 py-2 font-display font-bold text-sun-text" style={{ background: 'linear-gradient(180deg,#FFF2B8,#FFE07A)' }}>
+                  <Lightbulb size={18} className="text-sun-edge" /> Hint: {secret.hint}
+                </span>
+              )}
+              {secret.categoryName && (
+                <span className="inline-flex items-center gap-1.5 rounded-2xl px-3 py-2 font-bold text-brand-800 bg-brand-100">
+                  <Tag size={16} /> {secret.categoryName}
+                </span>
+              )}
+              {secret.coImposterNames && secret.coImposterNames.length > 0 && (
+                <span className="inline-flex items-center gap-1.5 rounded-2xl px-3 py-2 font-bold text-danger bg-danger-soft">
+                  <Users size={16} /> With {secret.coImposterNames.join(', ')}
+                </span>
+              )}
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="font-display font-semibold text-lg text-ink-soft">Secret Word:</p>
+            <p className="font-display font-bold text-5xl sm:text-6xl text-brand-900 leading-tight break-words">{secret.word}</p>
+            {secret.categoryName && (
+              <span className="mt-2 inline-flex items-center gap-1.5 rounded-2xl px-3 py-1.5 font-bold text-brand-800 bg-brand-100">
+                <Tag size={15} /> {secret.categoryName}
+              </span>
+            )}
+          </>
+        )}
       </div>
     </div>
   );
