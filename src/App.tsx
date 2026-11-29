@@ -8,6 +8,9 @@ import { SetupScreen } from './screens/SetupScreen';
 import { GameScreen } from './screens/GameScreen';
 import { StatsScreen } from './screens/StatsScreen';
 import { CategoriesScreen } from './screens/CategoriesScreen';
+import { OnlineHomeScreen } from './screens/OnlineHomeScreen';
+import { RoomScreen } from './screens/RoomScreen';
+import { OFFLINE } from './lib/firebase';
 
 function App() {
   const { user, signInWithGoogle, signInAnonymously } = useAuth();
@@ -28,6 +31,8 @@ function App() {
           />
           <Route path="/stats" element={<StatsScreen user={user} />} />
           <Route path="/categories" element={<CategoriesScreen user={user} />} />
+          {!OFFLINE && <Route path="/online" element={<OnlineHomeScreen user={user} />} />}
+          {!OFFLINE && <Route path="/room/:code" element={<RoomScreen user={user} />} />}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       )}

@@ -1,7 +1,8 @@
 import { useNavigate } from 'react-router-dom';
 import type { User } from 'firebase/auth';
 import { signOut } from '../lib/auth';
-import { Users, Target, BarChart2, LayoutGrid, Eye, LogOut } from 'lucide-react';
+import { Users, Target, BarChart2, LayoutGrid, Eye, LogOut, Globe } from 'lucide-react';
+import { OFFLINE } from '../lib/firebase';
 
 interface Props {
   user: User;
@@ -124,6 +125,27 @@ export function HomeScreen({ user }: Props) {
           className="btn-neon w-full py-5 px-6 rounded-2xl text-xl"
         >
           PLAY NOW
+        </button>
+
+        <button
+          onClick={() => navigate('/online')}
+          disabled={OFFLINE}
+          className="w-full py-4 px-6 rounded-2xl btn-press flex items-center justify-center gap-2 disabled:opacity-30"
+          style={{
+            background: '#1A1A22',
+            border: '1px solid rgba(245,213,71,0.35)',
+            color: '#F5D547',
+            fontFamily: 'Anton, sans-serif',
+            letterSpacing: '0.06em',
+            fontSize: '18px',
+          }}
+        >
+          <Globe size={18} /> PLAY ONLINE
+          {OFFLINE && (
+            <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '10px', color: '#5C5848' }}>
+              (NEEDS FIREBASE)
+            </span>
+          )}
         </button>
 
         <div className="grid grid-cols-2 gap-3">

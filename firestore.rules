@@ -8,6 +8,61 @@ service cloud.firestore {
         && request.auth.uid in ['bFrEfrSuYNXZ8iaEJKeJEKgdtut2'];
     }
 
+    // ---- Online rooms ----
+    match /rooms/{code} {
+      function isHost() {
+        return resource.data.hostUid == request.auth.uid;
+      }
+      function hostOfRoom() {
+        return get(/databases/$(database)/documents/rooms/$(code)).data.hostUid == request.auth.uid;
+      }
+      // What a non-host player may change: their own player entry, their own
+      // vote, appending exactly one clue for themselves, and moving the room
+      // from clues -> voting when they give the final clue.
+      function isPlayerUpdate() {
+        let before = resource.data;
+        let after = request.resource.data;
+        let changed = after.diff(before).affectedKeys();
+        return changed.hasOnly(['players', 'clues', 'votes', 'status', 'turnStartedAt'])
+          && (!changed.hasAny(['players'])
+              || after.players.diff(before.players).affectedKeys().hasOnly([request.auth.uid]))
+          && (!changed.hasAny(['votes'])
+              || (before.status == 'voting'
+                  && request.auth.uid in before.players
+                  && after.votes.diff(before.votes).affectedKeys().hasOnly([request.auth.uid])))
+          && (!changed.hasAny(['clues'])
+              || (before.status == 'clues'
+                  && after.clues.size() == before.clues.size() + 1
+                  && after.clues[before.clues.size()].uid == request.auth.uid
+                  && after.clues[before.clues.size()].text.size() <= 80))
+          // The turn clock can only be restarted with the server's time (or cleared
+          // at the end of the clue phase), alongside the player's own clue.
+          && (!changed.hasAny(['turnStartedAt'])
+              || (changed.hasAny(['clues'])
+                  && (after.turnStartedAt == request.time || after.turnStartedAt == null)))
+          && (!changed.hasAny(['status'])
+              || (before.status == 'clues' && after.status == 'voting'));
+      }
+
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.data.hostUid == request.auth.uid
+        && request.resource.data.status == 'lobby';
+      allow update: if request.auth != null && (isHost() || isPlayerUpdate());
+      allow delete: if request.auth != null && isHost();
+
+      // Each player's role card — only they can read it; only the host deals.
+      match /secrets/{uid} {
+        allow read: if request.auth != null && request.auth.uid == uid;
+        allow write: if request.auth != null && hostOfRoom();
+      }
+
+      // The answer key (who the impostors are + the word) — host only.
+      match /private/{docId} {
+        allow read, write: if request.auth != null && hostOfRoom();
+      }
+    }
+
     match /users/{uid} {
       allow read: if request.auth != null;
       allow write: if request.auth != null && request.auth.uid == uid;
