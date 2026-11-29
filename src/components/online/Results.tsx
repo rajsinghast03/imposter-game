@@ -1,14 +1,16 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import type { User } from 'firebase/auth';
 import { Trophy, Skull, RotateCcw } from 'lucide-react';
 import type { Room, RoomResult } from '../../online/types';
 import { playerName, REVEAL_DURATION_MS } from '../../online/types';
 import { backToLobby } from '../../online/roomRepo';
+import { recordOnlineGame } from '../../lib/scoresRepo';
 import { RevealSequence } from './RevealSequence';
 import { S, primaryBtn } from '../../online/style';
 
 interface Props {
   room: Room;
-  myUid: string;
+  user: User;
 }
 
 /** ms since the host revealed, or null if the reveal is too old (or unknown) to animate. */
@@ -18,12 +20,38 @@ function revealElapsed(result: RoomResult): number | null {
   return elapsed < REVEAL_DURATION_MS - 1000 ? Math.max(0, elapsed) : null;
 }
 
-export function Results({ room, myUid }: Props) {
+export function Results({ room, user }: Props) {
+  const myUid = user.uid;
   const [error, setError] = useState<string | null>(null);
+  const [statsSaved, setStatsSaved] = useState<'saved' | 'failed' | null>(null);
   // Decided once on mount: play the reveal only if it just happened, so a
   // player who refreshes later goes straight to the summary.
   const [revealFrom, setRevealFrom] = useState(() => (room.result ? revealElapsed(room.result) : null));
   const finishReveal = useCallback(() => setRevealFrom(null), []);
+
+  // Count this game in the player's career stats (Google accounts only, like
+  // local games). Safe to run on every mount: recording is idempotent per game.
+  const { code, gameNo, result: roomResult } = room;
+  const playedThisGame = room.order.includes(myUid);
+  const playerCount = room.order.length;
+  useEffect(() => {
+    if (!roomResult || user.isAnonymous || !playedThisGame) return;
+    recordOnlineGame({
+      uid: myUid,
+      displayName: user.displayName ?? 'Unknown',
+      roomCode: code,
+      gameNo,
+      role: roomResult.imposterUids.includes(myUid) ? 'imposter' : 'civilian',
+      result: roomResult.winner,
+      categoryName: roomResult.categoryName,
+      playerCount,
+    })
+      .then(() => setStatsSaved('saved'))
+      .catch((e) => {
+        console.error('Could not save stats', e);
+        setStatsSaved('failed');
+      });
+  }, [code, gameNo, roomResult, playedThisGame, playerCount, myUid, user.isAnonymous, user.displayName]);
 
   const result = room.result;
   if (!result) return null;
@@ -125,6 +153,14 @@ export function Results({ room, myUid }: Props) {
           })}
         </div>
 
+        {played && (
+          <p className="text-center" style={{ color: statsSaved === 'failed' ? S.red : S.fade, fontFamily: S.mono, fontSize: '10px', letterSpacing: '0.06em' }}>
+            {user.isAnonymous ? 'SIGN IN WITH GOOGLE TO SAVE YOUR STATS'
+              : statsSaved === 'saved' ? `+${iWon ? 3 : 1} POINTS ADDED TO YOUR STATS`
+              : statsSaved === 'failed' ? "COULDN'T SAVE THIS GAME TO YOUR STATS"
+              : 'SAVING TO YOUR STATS…'}
+          </p>
+        )}
         {error && <p className="text-center" style={{ color: S.red, fontFamily: S.mono, fontSize: '12px' }}>{error}</p>}
       </div>
 

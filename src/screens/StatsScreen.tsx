@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import type { User } from 'firebase/auth';
 import { useCareerStats } from '../hooks/useCareerStats';
-import { ArrowLeft, BarChart2, Trophy, Skull, Gamepad2, Clock, UserX, User as UserIcon } from 'lucide-react';
+import { ArrowLeft, BarChart2, Trophy, Skull, Gamepad2, Clock, UserX, User as UserIcon, Globe } from 'lucide-react';
 
 interface Props {
   user: User;
@@ -93,6 +93,22 @@ export function StatsScreen({ user }: Props) {
                   </div>
                 </div>
               )}
+
+              {(stats.onlineGames ?? 0) > 0 && (
+                <div
+                  className="mt-4 flex items-center gap-2 rounded-xl px-3 py-2.5"
+                  style={{ background: S.surface, border: `1px solid ${S.border}` }}
+                >
+                  <Globe size={15} style={{ color: S.lemon }} />
+                  <span style={{ color: S.dim, fontFamily: S.mono, fontSize: '11px' }}>ONLINE</span>
+                  <span className="ml-auto" style={{ color: S.ink, fontFamily: S.mono, fontSize: '11px' }}>
+                    {stats.onlineGames} GAME{stats.onlineGames === 1 ? '' : 'S'} · {stats.onlineWins ?? 0} WIN{stats.onlineWins === 1 ? '' : 'S'} ·{' '}
+                    <span style={{ color: S.lemon, fontWeight: 700 }}>
+                      {Math.round(((stats.onlineWins ?? 0) / (stats.onlineGames ?? 1)) * 100)}%
+                    </span>
+                  </span>
+                </div>
+              )}
             </div>
 
             {recentGames.length > 0 && (
@@ -121,6 +137,15 @@ export function StatsScreen({ user }: Props) {
                           <div style={{ color: S.fade, fontFamily: S.mono, fontSize: '10px' }}>
                             {g.playerCount} PLAYERS · {g.hostRole.toUpperCase()}
                           </div>
+                        </div>
+                        <div
+                          className="flex-shrink-0 rounded-full px-2 py-0.5 flex items-center gap-1"
+                          style={g.mode === 'online'
+                            ? { background: 'rgba(245,213,71,0.10)', color: S.lemon, fontFamily: S.mono, fontSize: '9px' }
+                            : { background: S.bg, color: S.fade, fontFamily: S.mono, fontSize: '9px' }}
+                        >
+                          {g.mode === 'online' && <Globe size={9} />}
+                          {g.mode === 'online' ? 'ONLINE' : 'LOCAL'}
                         </div>
                         <div
                           className="text-sm font-bold px-2.5 py-1 rounded-full"

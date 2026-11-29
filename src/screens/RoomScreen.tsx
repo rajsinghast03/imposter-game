@@ -212,7 +212,7 @@ export function RoomScreen({ user }: Props) {
       {room.status === 'clues' && <CluePhase room={room} myUid={user.uid} secret={secret} />}
       {room.status === 'voting' && <VotingPhase room={room} myUid={user.uid} secret={secret} />}
       {/* keyed per game so each game's reveal plays fresh */}
-      {room.status === 'results' && <Results key={room.gameNo} room={room} myUid={user.uid} />}
+      {room.status === 'results' && <Results key={room.gameNo} room={room} user={user} />}
     </div>
   );
 }
