@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { User } from 'firebase/auth';
 import type { GameState, GameAction } from '../game/types';
@@ -58,6 +58,18 @@ export function SetupScreen({ state, dispatch, user }: Props) {
   useEffect(() => {
     saveSettings(settings);
   }, [settings]);
+
+  // Default to every category when none are selected yet (e.g. first visit).
+  // Runs once per visit, so deliberately deselecting everything isn't undone.
+  const defaultedCategories = useRef(false);
+  useEffect(() => {
+    if (loading || defaultedCategories.current) return;
+    defaultedCategories.current = true;
+    if (settings.categoryIds.length === 0) {
+      const all = [...official, ...custom].map((c) => c.id);
+      if (all.length > 0) dispatch({ type: 'SET_SETTINGS', settings: { categoryIds: all } });
+    }
+  }, [loading, official, custom, settings.categoryIds.length, dispatch]);
 
   const maxImposters = Math.max(1, Math.floor((players.length - 1) / 2));
   const canStart = players.length >= 3 && settings.categoryIds.length > 0;

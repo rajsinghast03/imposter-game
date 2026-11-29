@@ -6,6 +6,7 @@ import { createRoom, joinRoom, normalizeCode, DEFAULT_ONLINE_SETTINGS } from '..
 import { loadOnlineName, saveOnlineName } from '../online/useRoom';
 import { loadOnlineSettings } from '../online/settings';
 import { MAX_NAME_LENGTH } from '../online/types';
+import { useCategories } from '../hooks/useCategories';
 import { S, sectionTitle, inputStyle, primaryBtn, secondaryBtn } from '../online/style';
 
 interface Props {
@@ -18,11 +19,13 @@ export function OnlineHomeScreen({ user }: Props) {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState<'create' | 'join' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // New rooms start with every category selected.
+  const { official, custom, loading: categoriesLoading } = useCategories(user);
 
   const nameOk = name.trim().length > 0;
 
   const handleCreate = async () => {
-    if (!nameOk) return;
+    if (!nameOk || categoriesLoading) return;
     setBusy('create');
     setError(null);
     try {
@@ -30,6 +33,7 @@ export function OnlineHomeScreen({ user }: Props) {
       const roomCode = await createRoom(user.uid, name, {
         ...DEFAULT_ONLINE_SETTINGS,
         ...loadOnlineSettings(),
+        categoryIds: [...official, ...custom].map((c) => c.id),
       });
       navigate(`/room/${roomCode}`);
     } catch (e) {
@@ -89,11 +93,11 @@ export function OnlineHomeScreen({ user }: Props) {
           </p>
           <button
             onClick={handleCreate}
-            disabled={!nameOk || busy !== null}
+            disabled={!nameOk || busy !== null || categoriesLoading}
             className="w-full py-4 rounded-2xl online-btn flex items-center justify-center gap-2 disabled:opacity-40"
             style={primaryBtn(nameOk)}
           >
-            <Plus size={18} /> {busy === 'create' ? 'CREATING…' : 'CREATE ROOM'}
+            <Plus size={18} /> {busy === 'create' ? 'CREATING…' : categoriesLoading ? 'LOADING…' : 'CREATE ROOM'}
           </button>
         </section>
 
