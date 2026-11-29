@@ -56,7 +56,7 @@ const expiry = () => Timestamp.fromMillis(Date.now() + ROOM_TTL_MS);
 export const DEFAULT_ONLINE_SETTINGS: OnlineSettings = {
   imposterCount: 1,
   imposterSeesCategory: true,
-  imposterSeesHint: false,
+  imposterSeesHint: true,
   impostersSeeEachOther: false,
   clueRounds: 1,
   clueSeconds: DEFAULT_CLUE_SECONDS,
