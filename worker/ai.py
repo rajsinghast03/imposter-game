@@ -35,9 +35,11 @@ sees a HINT and must bluff. So:
 - Never repeat or trivially vary a word from the avoid list."""
 
 JUDGE_PROMPT = """You check hint difficulty for a party word game. You get a category,
-the full list of words in it, and some hints. For each hint, list EVERY word from the
-list that the hint could reasonably describe (a player hearing only the hint would
-consider it). Only use words from the list, spelled exactly as given."""
+the words currently in it, and some hints. For each hint, list EVERY word the hint
+could reasonably describe, i.e. that a player hearing only the hint would consider:
+- matching words from the list, spelled exactly as given, AND
+- other well-known words that belong in this category but aren't listed yet.
+List up to 8. Be honest: a hint that only really points to one thing gets one word."""
 
 
 def build_prompt(category: str, examples: list[dict], avoid: list[str], n: int) -> str:

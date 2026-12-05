@@ -39,10 +39,12 @@ def is_near_duplicate(word: str, existing_norm: list[str]) -> str | None:
     for other in existing_norm:
         if w == other or fuzz.ratio(w, other) >= 90:
             return other
-        # "dhoni" vs "ms dhoni": one is a subset of the other (ignore tiny words)
+        # "dhoni" vs "ms dhoni": one is a subset of the other and makes up most of
+        # it. ("dark" vs "the dark knight" is a different thing, so it passes.)
         o_tokens = set(other.split())
-        smaller = min(w_tokens, o_tokens, key=len)
-        if len("".join(smaller)) >= 4 and (w_tokens <= o_tokens or o_tokens <= w_tokens):
+        small, big = sorted((w_tokens, o_tokens), key=lambda t: len("".join(t)))
+        small_len, big_len = len("".join(small)), len("".join(big))
+        if small_len >= 4 and small <= big and small_len / big_len >= 0.5:
             return other
     return None
 
