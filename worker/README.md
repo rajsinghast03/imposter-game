@@ -86,10 +86,17 @@ If `enable-linger` is refused, ask an admin to run `sudo loginctl enable-linger 
 ```
 
 ## Updating
-```bash
-cd ~/imposter-game && git pull && worker/.venv/bin/pip install -r worker/requirements.txt
-systemctl --user restart imposter-bot
+
+Automatic: `deploy.sh` checks GitHub every 5 minutes. When `main` has new
+commits it pulls them, reinstalls packages if needed, restarts the bot, and
+messages you "🚀 Bot updated". Install it once (`crontab -e`):
 ```
+*/5 * * * * $HOME/imposter-game/worker/deploy.sh >> $HOME/imposter-game/worker/deploy.log 2>&1
+```
+Don't edit files inside `~/imposter-game` on the VM; local changes block the pull.
+Log: `tail ~/imposter-game/worker/deploy.log`.
+
+Manual (same thing): `cd ~/imposter-game && git pull && systemctl --user restart imposter-bot`
 
 ## Testing without spending money
 Set `AI_PROVIDER=mock` in `.env`: the "AI" returns random fake words (plus one
