@@ -24,6 +24,59 @@ export function randomPickIndices(n: number, count: number): number[] {
   return idx.slice(0, k);
 }
 
+// ---- No-repeat memory ----------------------------------------------------
+// Pure random picks repeat fast (35 words → ~50% chance of a repeat within 7
+// rounds). So this device remembers which words it has dealt per category and
+// only deals unseen ones; once a category is exhausted, its memory resets.
+const SEEN_KEY = 'imposter_seen_words';
+type SeenMap = Record<string, string[]>;
+
+function loadSeen(): SeenMap {
+  try {
+    const raw = localStorage.getItem(SEEN_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' ? (parsed as SeenMap) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveSeen(seen: SeenMap): void {
+  try {
+    localStorage.setItem(SEEN_KEY, JSON.stringify(seen));
+  } catch {
+    // storage blocked — fall back to plain random next time
+  }
+}
+
+/** Picks an entry index this device hasn't dealt yet for this category, and records it. */
+export function pickUnseenEntryIndex(category: Category): number {
+  const seen = loadSeen();
+  const key = category.id || category.name;
+  const seenWords = new Set(seen[key] ?? []);
+
+  let candidates = category.entries
+    .map((e, i) => ({ word: e.word, i }))
+    .filter((c) => !seenWords.has(c.word));
+  if (candidates.length === 0) {
+    // Whole category played — start a fresh cycle, but don't open it with the
+    // word that just closed the previous one.
+    const last = seen[key]?.[seen[key].length - 1];
+    seenWords.clear();
+    candidates = category.entries.map((e, i) => ({ word: e.word, i }));
+    if (candidates.length > 1) candidates = candidates.filter((c) => c.word !== last);
+  }
+
+  const pick = candidates[cryptoRandInt(candidates.length)];
+  seenWords.add(pick.word);
+  // Drop words no longer in the category so the list doesn't grow forever.
+  const current = new Set(category.entries.map((e) => e.word));
+  seen[key] = [...seenWords].filter((w) => current.has(w));
+  saveSeen(seen);
+  return pick.i;
+}
+// ---------------------------------------------------------------------------
+
 export interface DealResult {
   roles: PlayerRole[];
   secretWord: string;
@@ -38,7 +91,7 @@ export function deal(
   imposterSeesHint: boolean,
   impostersSeeEachOther: boolean,
 ): DealResult {
-  const entryIndex = cryptoRandInt(category.entries.length);
+  const entryIndex = pickUnseenEntryIndex(category);
   const entry = category.entries[entryIndex];
 
   // Fallback hint: another word from same category

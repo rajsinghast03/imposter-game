@@ -97,7 +97,9 @@ async function seed() {
   }
 
   for (const d of existing.docs) {
-    if (!wantedIds.has(d.id)) {
+    // Categories created by the AI word generator (worker/) aren't in
+    // seed-data.ts on purpose — never delete them here.
+    if (!wantedIds.has(d.id) && d.get('source') !== 'ai') {
       batch.delete(d.ref);
       console.log(`DELETE ${d.id}  (${d.get('name') ?? 'unnamed'})`);
     }

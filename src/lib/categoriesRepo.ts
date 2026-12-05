@@ -23,7 +23,21 @@ export async function listOfficialCategories(): Promise<Category[]> {
   const snap = await getDocs(
     query(collection(db, 'categories'), orderBy('name')),
   );
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Category);
+  return snap.docs.map((d) => {
+    // `entries` are hand-written (seed-data.ts); `aiEntries` are appended by
+    // the word generator on the VM (worker/). The rest of the app sees one list.
+    const { entries = [], aiEntries = [], ...rest } = d.data() as Partial<Category> & {
+      aiEntries?: CategoryEntry[];
+    };
+    return {
+      id: d.id,
+      ...rest,
+      entries: [
+        ...entries,
+        ...aiEntries.map(({ word, hint }) => ({ word, hint })),
+      ],
+    } as Category;
+  });
 }
 
 export async function listMyCustomCategories(uid: string): Promise<Category[]> {

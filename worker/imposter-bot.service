@@ -1,0 +1,18 @@
+# systemd unit for the Telegram bot. Install (on the VM):
+#   sudo cp imposter-bot.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now imposter-bot
+# Replace YOUR_USER with your VM username first (sed command in README.md).
+[Unit]
+Description=Imposter game word-generator Telegram bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=YOUR_USER
+WorkingDirectory=/home/YOUR_USER/imposter-game/worker
+ExecStart=/home/YOUR_USER/imposter-game/worker/.venv/bin/python bot.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
