@@ -90,7 +90,7 @@ messages you "🚀 Bot updated". Install it once (`crontab -e`):
 */5 * * * * $HOME/imposter-game/worker/deploy.sh >> $HOME/imposter-game/worker/deploy.log 2>&1
 ```
 Don't edit files inside `~/imposter-game` on the VM; local changes block the pull.
-Log: `tail ~/imposter-game/worker/deploy.log`.
+Log: `tail ~/imposter-game/worker/deploy.log`. No message within ~5 minutes of a merge? Check that log first.
 
 Manual (same thing): `cd ~/imposter-game && git pull && systemctl --user restart imposter-bot`
 
