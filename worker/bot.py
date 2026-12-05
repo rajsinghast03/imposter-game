@@ -4,7 +4,7 @@ Runs forever under systemd, long-polling (no public URL needed on the VM).
 Everything works through buttons; the slash commands are shortcuts.
 
 Who can use it:
-  owner    TELEGRAM_OWNER_ID from .env: everything, plus friends/pause/remove
+  owner    TELEGRAM_OWNER_ID from .env: everything, plus managing friends and /remove
   friend   approved by the owner (stored in Firestore botUsers/{id}): add words,
            create categories, stats, undo their own batches
   others   see only a "Request access" button; the owner gets Allow/Deny
@@ -84,12 +84,7 @@ async def home_screen(role: str, first_name: str) -> tuple[str, InlineKeyboardMa
         [Btn("📊 Stats", callback_data="m:stats"), Btn("❓ Help", callback_data="m:help")],
     ]
     if role == "owner":
-        paused = await asyncio.to_thread(store.is_paused)
-        rows.append([
-            Btn("👥 Friends", callback_data="m:friends"),
-            Btn("▶️ Resume daily" if paused else "⏸ Pause daily",
-                callback_data="m:resume" if paused else "m:pause"),
-        ])
+        rows.append([Btn("👥 Friends", callback_data="m:friends")])
     return text, kb(rows)
 
 
@@ -116,7 +111,6 @@ def help_text(role: str) -> str:
             "<b>Owner only</b>",
             "/friends — who can use the bot",
             "/remove <code>word</code> — delete one AI word everywhere",
-            "/pause, /resume — the daily 3 AM run",
         ]
     return "\n".join(lines)
 
@@ -128,9 +122,7 @@ async def stats_text() -> str:
         n = len(doc.get("entries", [])) + len(doc.get("aiEntries", []))
         total += n
         lines.append(f"{doc.get('emoji', '•')} {html.escape(doc.get('name', cid))} — <b>{n}</b>")
-    paused = await asyncio.to_thread(store.is_paused)
-    lines += ["", f"Total: <b>{total}</b> words",
-              f"Daily run: {'⏸ paused' if paused else '▶️ on (3 AM)'}"]
+    lines += ["", f"Total: <b>{total}</b> words"]
     return "\n".join(lines)
 
 
@@ -186,8 +178,6 @@ FRIEND_COMMANDS = [
 OWNER_COMMANDS = FRIEND_COMMANDS + [
     ("friends", "Who can use the bot"),
     ("remove", "Delete an AI word: /remove <word>"),
-    ("pause", "Pause the daily run"),
-    ("resume", "Resume the daily run"),
 ]
 
 
@@ -423,20 +413,6 @@ async def remove_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         else "That isn't an AI-added word (hand-written words live in seed-data.ts).")
 
 
-async def set_paused(update: Update, paused: bool) -> str:
-    await asyncio.to_thread(store.set_paused, paused)
-    return ("⏸ Daily run paused. Adding words by hand still works."
-            if paused else "▶️ Daily run is back on (3 AM).")
-
-
-async def pause_cmd(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
-    await update.message.reply_text(await set_paused(update, True))
-
-
-async def resume_cmd(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
-    await update.message.reply_text(await set_paused(update, False))
-
-
 # ---- Free text (only used while creating a category) --------------------------
 
 async def on_text(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
@@ -530,9 +506,6 @@ async def on_button(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
             await show(help_text(role), kb([[HOME_BTN]]))
         elif arg == "friends" and owner:
             await show(*await friends_screen())
-        elif arg in ("pause", "resume") and owner:
-            await asyncio.to_thread(store.set_paused, arg == "pause")
-            await show(*await home_screen(role, update.effective_user.first_name))
         else:
             await query.answer()
 
@@ -596,8 +569,7 @@ def main() -> None:
                      ("stats", stats_cmd), ("add", add_cmd), ("generate", add_cmd),
                      ("newcat", newcat_cmd), ("cancel", cancel_cmd)]:
         app.add_handler(CommandHandler(name, fn))
-    for name, fn in [("friends", friends_cmd), ("remove", remove_cmd),
-                     ("pause", pause_cmd), ("resume", resume_cmd)]:
+    for name, fn in [("friends", friends_cmd), ("remove", remove_cmd)]:
         app.add_handler(CommandHandler(name, fn, filters=only_owner))
     app.add_handler(CallbackQueryHandler(on_button))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND & filters.ChatType.PRIVATE, on_text))

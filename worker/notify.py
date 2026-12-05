@@ -1,10 +1,10 @@
-"""Batch messages for Telegram, shared by the daily cron job and the bot.
+"""Batch messages for Telegram, shared by generate.py and the bot.
 
 The bot is only a tool for adding words. The people using it also play the
 game, so messages never show the words or hints: just how many were added,
 where, by whom, and an Undo button.
 
-Uses the plain Bot HTTP API (no framework) so the cron job can send without the
+Uses the plain Bot HTTP API (no framework) so generate.py can send without the
 bot process. Button callback data, handled by bot.py:
   u:<batchId>   undo the whole batch
 """

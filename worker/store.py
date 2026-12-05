@@ -5,9 +5,8 @@ Data layout (see the game's src/lib/categoriesRepo.ts, which reads it):
                           aiEntries[] (ours: {word, hint, addedAt, batchId}),
                           source='ai' on categories the bot created
   wordBatches/{batchId}   categoryId, categoryName, words[], createdAt, undone,
-                          createdBy (Telegram id, None = daily run), createdByName
+                          createdBy (Telegram id, None = command line), createdByName
   botUsers/{telegramId}   name, username, role ('friend' | 'pending' | 'blocked')
-  config/worker           paused
 """
 import secrets
 from datetime import datetime, timezone
@@ -85,7 +84,7 @@ def append_entries(category_id: str, entries: list[dict],
             "words": [{"word": e["word"], "hint": e["hint"]} for e in added],
             "createdAt": _now(),
             "undone": False,
-            "createdBy": created_by,  # Telegram user id; None for the daily cron run
+            "createdBy": created_by,  # Telegram user id; None when run from the command line
             "createdByName": created_by_name,
         })
     return batch_id, added
@@ -179,10 +178,3 @@ def delete_bot_user(user_id: int) -> None:
     config.db().collection("botUsers").document(str(user_id)).delete()
 
 
-def is_paused() -> bool:
-    snap = config.db().collection("config").document("worker").get()
-    return bool(snap.exists and snap.to_dict().get("paused"))
-
-
-def set_paused(paused: bool) -> None:
-    config.db().collection("config").document("worker").set({"paused": paused}, merge=True)
