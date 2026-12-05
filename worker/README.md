@@ -1,8 +1,9 @@
 # Word generator worker
 
-Keeps the game's categories growing so words don't repeat. Runs on a VM:
+Keeps the game's categories growing so words don't repeat. Words are added on
+demand from the Telegram bot (no scheduled runs). Runs on a VM:
 
-- **`generate.py`** runs on cron once a day. For each category it asks an AI model
+- **`generate.py`** does the work. For a category it asks an AI model
   for new words + imposter hints, filters them through `validate.py` (removes
   duplicates/near-duplicates, hints that give the word away, profanity), then a
   second AI call **judges hint difficulty**: it lists every word in the category a
@@ -26,7 +27,7 @@ you get **✅ Allow / ⛔ Deny**. Approved friends are stored in Firestore
 |---|---|---|
 | Add words / new category / stats | ✅ (up to 40 at a time) | ✅ (up to 20) |
 | Undo a batch | any batch | only their own |
-| `/friends`, `/remove <word>`, `/pause`, `/resume` | ✅ | — |
+| `/friends`, `/remove <word>` | ✅ | — |
 
 You get a copy of every batch a friend adds, with your own Undo button.
 
@@ -39,7 +40,7 @@ in `aiEntries`. `npm run seed` never touches `aiEntries` or AI-created categorie
 | `ai.py` | the only provider-specific code (`openai_compat`, `anthropic`, `mock`) |
 | `validate.py` | quality gate |
 | `store.py` | all Firestore reads/writes, undo |
-| `generate.py` | CLI for cron/bot |
+| `generate.py` | word generation (used by the bot, also a CLI) |
 | `notify.py` | Telegram messages + buttons |
 | `bot.py` | Telegram commands and button handling |
 
@@ -79,11 +80,6 @@ systemctl --user status imposter-bot  # should say active (running)
 journalctl --user -u imposter-bot -f  # live logs
 ```
 If `enable-linger` is refused, ask an admin to run `sudo loginctl enable-linger <you>` once.
-
-**6. Daily cron** (`crontab -e`), 3 AM server time:
-```
-0 3 * * * cd $HOME/imposter-game/worker && .venv/bin/python generate.py >> gen.log 2>&1
-```
 
 ## Updating
 

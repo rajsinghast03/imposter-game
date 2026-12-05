@@ -1,4 +1,4 @@
-"""Generate new words and publish them. Run by cron, or by the bot on demand.
+"""Generate new words and publish them. Used by the bot; also runnable by hand.
 
     python generate.py                      # every category, WORDS_PER_CATEGORY each
     python generate.py --category movies    # one category
@@ -24,7 +24,7 @@ def generate_for(category_id: str, doc: dict, n: int, dry_run: bool = False,
                  created_by_name: str = "", chat_id: int | None = None) -> dict:
     """Runs one batch for one category. Returns a small report dict.
 
-    created_by/created_by_name: Telegram user who asked (None = daily cron).
+    created_by/created_by_name: Telegram user who asked (None = run from the command line).
     chat_id: where to send the batch message (None = the owner).
     """
     name = doc.get("name", category_id)
@@ -59,14 +59,9 @@ def main() -> None:
     parser.add_argument("--category", help="category id or name (default: all)")
     parser.add_argument("--n", type=int, default=config.WORDS_PER_CATEGORY)
     parser.add_argument("--dry-run", action="store_true")
-    parser.add_argument("--force", action="store_true", help="run even if paused")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)  # its URLs contain the bot token
-
-    if not args.dry_run and not args.force and store.is_paused():
-        log.info("Worker is paused (/resume in Telegram). Exiting.")
-        return
 
     if args.category:
         found = store.find_category(args.category)
