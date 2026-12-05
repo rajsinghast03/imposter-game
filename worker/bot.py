@@ -13,7 +13,7 @@ import asyncio
 import html
 import logging
 
-from telegram import InlineKeyboardMarkup, Update
+from telegram import BotCommand, BotCommandScopeChat, InlineKeyboardMarkup, Update
 from telegram.ext import (Application, CallbackQueryHandler, CommandHandler,
                           ContextTypes, filters)
 
@@ -146,13 +146,34 @@ async def on_button(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
         await query.message.reply_text(f"🗑 Removed <s>{html.escape(word)}</s>", parse_mode="HTML")
 
 
+# (command, handler, description shown in Telegram's "/" menu)
+COMMANDS = [
+    ("generate", generate_cmd, "Generate words now: /generate movies 10"),
+    ("newcat", newcat_cmd, "New AI category: /newcat 🎵 Bollywood Songs"),
+    ("stats", stats_cmd, "Word counts per category"),
+    ("remove", remove_cmd, "Delete an AI word: /remove <word>"),
+    ("pause", pause_cmd, "Pause the daily generation"),
+    ("resume", resume_cmd, "Resume the daily generation"),
+    ("help", help_cmd, "Show all commands"),
+]
+
+
+async def register_menu(app: Application) -> None:
+    """Fills Telegram's "/" command menu — only in the owner's chat, so nobody
+    else even sees what the bot can do."""
+    await app.bot.set_my_commands(
+        [BotCommand(name, desc) for name, _, desc in COMMANDS],
+        scope=BotCommandScopeChat(chat_id=OWNER),
+    )
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)  # don't log the token-bearing URLs
-    app = Application.builder().token(config.env("TELEGRAM_BOT_TOKEN")).build()
-    for name, fn in [("start", help_cmd), ("help", help_cmd), ("stats", stats_cmd),
-                     ("generate", generate_cmd), ("newcat", newcat_cmd), ("remove", remove_cmd),
-                     ("pause", pause_cmd), ("resume", resume_cmd)]:
+    app = (Application.builder().token(config.env("TELEGRAM_BOT_TOKEN"))
+           .post_init(register_menu).build())
+    app.add_handler(CommandHandler("start", help_cmd, filters=ONLY_OWNER))
+    for name, fn, _ in COMMANDS:
         app.add_handler(CommandHandler(name, fn, filters=ONLY_OWNER))
     app.add_handler(CallbackQueryHandler(on_button))
     log.info("Bot running (owner %s)", OWNER)
