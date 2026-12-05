@@ -91,7 +91,9 @@ JUDGE_SCHEMA = {
 
 
 def _parse_json(text: str) -> dict:
-    """Pulls the JSON object out of model text, tolerating ```json fences."""
+    """Pulls the JSON object out of model text, tolerating ```json fences and the
+    <think>…</think> blocks reasoning models (e.g. on E2E Blaze) put first."""
+    text = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL)
     match = re.search(r"\{.*\}", text, re.DOTALL)
     if not match:
         raise ValueError(f"No JSON object in model output: {text[:200]!r}")
@@ -103,6 +105,8 @@ def _parse_json(text: str) -> dict:
 def _openai_compat(system: str, prompt: str, schema: dict) -> str:
     url = config.env("AI_BASE_URL").rstrip("/") + "/chat/completions"
     headers = {"Authorization": f"Bearer {config.env('AI_API_KEY')}"}
+    if config.env("AI_MODEL") == "auto":
+        headers["x-model"] = "auto"  # E2E Blaze's model router
     body = {
         "model": config.env("AI_MODEL"),
         "messages": [
