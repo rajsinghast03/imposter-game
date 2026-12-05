@@ -10,10 +10,25 @@ Keeps the game's categories growing so words don't repeat. Runs on a VM:
   2 others; fits only itself = too easy, doesn't fit it = too hard). Survivors are
   appended to `categories/{id}.aiEntries` in Firestore. The game picks them
   up on the next load; nothing needs redeploying.
-- **`bot.py`** is a Telegram bot (always running, systemd). After every batch it
-  sends you the new words with **↩️ Undo batch** and **❌ per-word** buttons.
-  Commands: `/generate movies 10`, `/newcat 🎵 Bollywood Songs`, `/remove <word>`,
-  `/stats`, `/pause`, `/resume`.
+- **`bot.py`** is a Telegram bot (always running, systemd). It's button-driven:
+  `/start` → **➕ Add words** → pick a category → pick 5/10/20, or
+  **🆕 New category** → send a name → pick an icon (fills it with 30 words).
+  Messages **never show words or hints** (the people using the bot play the game
+  too), only "✅ 10 new words added to Foods" with an **↩️ Undo** button.
+
+## Friends
+
+Share the bot link (`t.me/<your_bot>`) with friends. They tap **🙋 Request access**,
+you get **✅ Allow / ⛔ Deny**. Approved friends are stored in Firestore
+`botUsers/{telegramId}`. Who can do what:
+
+| | Owner (`TELEGRAM_OWNER_ID`) | Friend |
+|---|---|---|
+| Add words / new category / stats | ✅ (up to 40 at a time) | ✅ (up to 20) |
+| Undo a batch | any batch | only their own |
+| `/friends`, `/remove <word>`, `/pause`, `/resume` | ✅ | — |
+
+You get a copy of every batch a friend adds, with your own Undo button.
 
 Hand-written words stay in `src/game/seed-data.ts` (`entries`); AI words live
 in `aiEntries`. `npm run seed` never touches `aiEntries` or AI-created categories.
@@ -54,14 +69,16 @@ chmod 600 ~/imposter-game/serviceAccount.json ~/imposter-game/worker/.env   # on
 .venv/bin/python generate.py --category movies --n 5             # real: words + Telegram message
 ```
 
-**5. Run the bot forever:**
+**5. Run the bot forever** (user-level systemd, no sudo needed):
 ```bash
-sed -i "s/YOUR_USER/$USER/g" imposter-bot.service
-sudo cp imposter-bot.service /etc/systemd/system/
-sudo systemctl daemon-reload && sudo systemctl enable --now imposter-bot
-systemctl status imposter-bot         # should say active (running)
-journalctl -u imposter-bot -f         # live logs
+loginctl enable-linger $USER          # keep your services running after logout/reboot
+mkdir -p ~/.config/systemd/user
+cp imposter-bot.service ~/.config/systemd/user/
+systemctl --user daemon-reload && systemctl --user enable --now imposter-bot
+systemctl --user status imposter-bot  # should say active (running)
+journalctl --user -u imposter-bot -f  # live logs
 ```
+If `enable-linger` is refused, ask an admin to run `sudo loginctl enable-linger <you>` once.
 
 **6. Daily cron** (`crontab -e`), 3 AM server time:
 ```
@@ -71,7 +88,7 @@ journalctl -u imposter-bot -f         # live logs
 ## Updating
 ```bash
 cd ~/imposter-game && git pull && worker/.venv/bin/pip install -r worker/requirements.txt
-sudo systemctl restart imposter-bot
+systemctl --user restart imposter-bot
 ```
 
 ## Testing without spending money

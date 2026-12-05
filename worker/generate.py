@@ -20,8 +20,13 @@ EXTRA_FACTOR = 2  # ask for 2x what we need; validation + difficulty judge rejec
 
 
 def generate_for(category_id: str, doc: dict, n: int, dry_run: bool = False,
-                 send: bool = True) -> dict:
-    """Runs one batch for one category. Returns a small report dict."""
+                 send: bool = True, created_by: int | None = None,
+                 created_by_name: str = "", chat_id: int | None = None) -> dict:
+    """Runs one batch for one category. Returns a small report dict.
+
+    created_by/created_by_name: Telegram user who asked (None = daily cron).
+    chat_id: where to send the batch message (None = the owner).
+    """
     name = doc.get("name", category_id)
     existing = doc.get("entries", []) + doc.get("aiEntries", [])
     words = [e["word"] for e in existing]
@@ -41,10 +46,11 @@ def generate_for(category_id: str, doc: dict, n: int, dry_run: bool = False,
     if dry_run or not accepted:
         return report
 
-    batch_id, added = store.append_entries(category_id, accepted)
+    batch_id, added = store.append_entries(category_id, accepted, created_by, created_by_name)
     report["batch"], report["accepted"] = batch_id, added
     if send and added:
-        notify.send_batch(batch_id, name, added, rejected)
+        notify.send_batch(batch_id, name, added, len(rejected),
+                          added_by=created_by_name, chat_id=chat_id)
     return report
 
 

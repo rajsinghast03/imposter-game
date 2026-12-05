@@ -4,7 +4,9 @@ Data layout (see the game's src/lib/categoriesRepo.ts, which reads it):
   categories/{id}         name, emoji, locale, isOfficial, entries[] (hand-written),
                           aiEntries[] (ours: {word, hint, addedAt, batchId}),
                           source='ai' on categories the bot created
-  wordBatches/{batchId}   categoryId, categoryName, words[], createdAt, undone
+  wordBatches/{batchId}   categoryId, categoryName, words[], createdAt, undone,
+                          createdBy (Telegram id, None = daily run), createdByName
+  botUsers/{telegramId}   name, username, role ('friend' | 'pending' | 'blocked')
   config/worker           paused
 """
 import secrets
@@ -47,7 +49,8 @@ def find_category(query: str) -> tuple[str, dict] | None:
     return None
 
 
-def append_entries(category_id: str, entries: list[dict]) -> tuple[str, list[dict]]:
+def append_entries(category_id: str, entries: list[dict],
+                   created_by: int | None = None, created_by_name: str = "") -> tuple[str, list[dict]]:
     """Appends entries to aiEntries in a transaction and records a batch.
 
     Re-checks duplicates inside the transaction (another run may have added
@@ -82,6 +85,8 @@ def append_entries(category_id: str, entries: list[dict]) -> tuple[str, list[dic
             "words": [{"word": e["word"], "hint": e["hint"]} for e in added],
             "createdAt": _now(),
             "undone": False,
+            "createdBy": created_by,  # Telegram user id; None for the daily cron run
+            "createdByName": created_by_name,
         })
     return batch_id, added
 
@@ -148,6 +153,30 @@ def create_ai_category(name: str, emoji: str) -> str:
         "createdAt": _now(),
     })
     return cid
+
+
+# ---- Bot users (friends) -----------------------------------------------------
+# botUsers/{telegramId}: name, username, role ('friend' | 'pending' | 'blocked'), at.
+# The owner comes from TELEGRAM_OWNER_ID and is never stored here.
+
+def get_bot_user(user_id: int) -> dict | None:
+    snap = config.db().collection("botUsers").document(str(user_id)).get()
+    return snap.to_dict() if snap.exists else None
+
+
+def set_bot_user(user_id: int, name: str, username: str | None, role: str) -> None:
+    config.db().collection("botUsers").document(str(user_id)).set(
+        {"name": name, "username": username or "", "role": role, "at": _now()}, merge=True
+    )
+
+
+def list_bot_users(role: str | None = None) -> dict[int, dict]:
+    users = {int(d.id): d.to_dict() for d in config.db().collection("botUsers").stream()}
+    return {uid: u for uid, u in users.items() if role is None or u.get("role") == role}
+
+
+def delete_bot_user(user_id: int) -> None:
+    config.db().collection("botUsers").document(str(user_id)).delete()
 
 
 def is_paused() -> bool:
