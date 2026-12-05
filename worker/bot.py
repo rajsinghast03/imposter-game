@@ -9,8 +9,9 @@ Who can use it:
            create categories, stats, undo their own batches
   others   see only a "Request access" button; the owner gets Allow/Deny
 
-Words and hints are never shown in Telegram: the people using the bot play the
-game too. Messages only say how many words were added, with an Undo button.
+Hints are never shown in Telegram (the people using the bot play the game too).
+The person adding words sees the new words, picks which to keep, and only then
+are they added. Everyone else (incl. the owner's copy) only sees a count + Undo.
 """
 import asyncio
 import html
@@ -92,11 +93,12 @@ def help_text(role: str) -> str:
     lines = [
         "<b>How it works</b>",
         "Tap <b>➕ Add words</b>, pick a category, pick how many. "
-        "In about a minute the AI writes new words + hints, checks them, "
-        "and they go live in the game straight away.",
+        "In about a minute the AI writes new words + hints and checks them.",
         "",
-        "Words are never shown here, so nobody gets spoiled. "
-        "If a batch looks wrong, tap <b>↩️ Undo</b> on its message.",
+        "Then you see the words (hints stay secret). Tap a word to drop it, "
+        "then tap <b>➕ Add</b>. Only the words you kept go into the game.",
+        "",
+        "Changed your mind later? Tap <b>↩️ Undo</b> on the message.",
         "",
         "<b>Shortcuts</b>",
         "/menu — main menu",
@@ -206,30 +208,21 @@ async def post_init(app: Application) -> None:
 
 # ---- Generation (runs in the background so the bot stays responsive) ----------
 
-async def run_generation(app: Application, user: User, chat_id: int, cid: str, n: int,
-                         new_category: bool = False) -> None:
-    by = display_name(user)
+async def run_generation(app: Application, user: User, chat_id: int, cid: str, n: int) -> None:
     try:
         doc = await asyncio.to_thread(store.get_category, cid) or {}
         report = await asyncio.to_thread(
-            generate_for, cid, doc, n, send=False,
-            created_by=user.id, created_by_name=by)
-        name = f"{doc.get('emoji', '')} {doc.get('name', cid)}".strip()
+            generate_for, cid, doc, n, send=False, review=True,
+            created_by=user.id, created_by_name=display_name(user))
         if not report["accepted"]:
+            name = f"{doc.get('emoji', '')} {doc.get('name', cid)}".strip()
             await app.bot.send_message(
                 chat_id, f"😕 None of the new words for {html.escape(name)} passed the quality "
                 "checks this time. Try again in a minute.",
                 parse_mode="HTML", reply_markup=kb([[Btn("🔁 Try again", callback_data=f"g:{cid}:{n}")]]))
             return
-        count, batch = len(report["accepted"]), report["batch"]
-        undo = InlineKeyboardMarkup.de_json(notify.batch_keyboard(batch), app.bot)
-        await app.bot.send_message(chat_id, notify.batch_text(name, count), parse_mode="HTML",
-                                   reply_markup=kb(undo.inline_keyboard + ((HOME_BTN,),)))
-        if user.id != OWNER:  # the owner gets a copy of everything friends add
-            text = notify.batch_text(name, count, added_by=by)
-            if new_category:
-                text = f"🆕 {html.escape(by)} created a new category.\n" + text
-            await app.bot.send_message(OWNER, text, parse_mode="HTML", reply_markup=undo)
+        batch = await asyncio.to_thread(store.get_batch, report["batch"])
+        await app.bot.send_message(chat_id, *review_view(report["batch"], batch), parse_mode="HTML")
     except Exception as exc:
         log.exception("generation failed for %s", cid)
         await app.bot.send_message(chat_id, f"⚠️ Something went wrong: {html.escape(str(exc))[:300]}",
@@ -238,21 +231,43 @@ async def run_generation(app: Application, user: User, chat_id: int, cid: str, n
         running.discard(user.id)
 
 
-async def start_generation(update: Update, ctx: ContextTypes.DEFAULT_TYPE, cid: str, n: int,
-                           new_category: bool = False) -> str | None:
+# ---- Review screen: the adder sees the words (never hints) and picks which to add ----
+
+def review_view(batch_id: str, batch: dict) -> tuple[str, InlineKeyboardMarkup]:
+    words, dropped = batch["words"], set(batch.get("excluded", []))
+    keep = len(words) - len(dropped)
+    text = (f"📝 <b>{len(words)} new words for {html.escape(batch.get('categoryName', ''))}</b>\n"
+            "Tap a word to drop it ❌, tap again to keep it ✅.\n"
+            "Nothing is in the game until you tap <b>Add</b>.")
+    buttons = [Btn(("❌ " if i in dropped else "✅ ") + w["word"], callback_data=f"t:{batch_id}:{i}")
+               for i, w in enumerate(words)]
+    rows = [buttons[i:i + 2] for i in range(0, len(buttons), 2)]
+    rows.append([Btn(f"➕ Add {keep} word{'s' if keep != 1 else ''}", callback_data=f"p:{batch_id}"),
+                 Btn("🗑 Discard all", callback_data=f"d:{batch_id}")])
+    return text, kb(rows)
+
+
+def published_view(batch_id: str, category: str, added: list[dict]) -> tuple[str, InlineKeyboardMarkup]:
+    lines = [notify.batch_text(category, len(added)), ""]
+    lines += [f"• {html.escape(w['word'])}" for w in added]
+    undo = InlineKeyboardMarkup.de_json(notify.batch_keyboard(batch_id), None)
+    return "\n".join(lines), kb([*undo.inline_keyboard, [HOME_BTN]])
+
+
+async def start_generation(update: Update, ctx: ContextTypes.DEFAULT_TYPE, cid: str, n: int) -> str | None:
     """Kicks off a background run. Returns an error message, or None if started."""
     user = update.effective_user
     if user.id in running:
         return "⏳ You already have words being added. Wait for that to finish."
     running.add(user.id)
     ctx.application.create_task(
-        run_generation(ctx.application, user, update.effective_chat.id, cid, n, new_category))
+        run_generation(ctx.application, user, update.effective_chat.id, cid, n))
     return None
 
 
 def working_text(name: str, n: int) -> str:
     return (f"⏳ Adding {n} words to <b>{html.escape(name)}</b>…\n"
-            "Takes about a minute. I'll message you when they're live.")
+            "Takes about a minute. Then you pick which ones to add.")
 
 
 # ---- Access control -----------------------------------------------------------
@@ -462,7 +477,7 @@ async def got_emoji(update: Update, ctx: ContextTypes.DEFAULT_TYPE, idx: int) ->
         await query.answer("That category already exists", show_alert=True)
         return
     await query.answer()
-    error = await start_generation(update, ctx, cid, NEW_CATEGORY_WORDS, new_category=True)
+    error = await start_generation(update, ctx, cid, NEW_CATEGORY_WORDS)
     await query.edit_message_text(
         f"✅ Created {emoji} <b>{html.escape(name)}</b>.\n\n"
         + (error or working_text(name, NEW_CATEGORY_WORDS)), parse_mode="HTML")
@@ -532,6 +547,47 @@ async def on_button(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
 
     elif kind == "e":
         await got_emoji(update, ctx, int(arg))
+
+    elif kind in ("t", "p", "d"):  # review screen: toggle a word / publish / discard
+        batch_id, _, idx = arg.partition(":")
+        batch = await asyncio.to_thread(store.get_batch, batch_id)
+        if not batch:
+            await query.answer("Batch not found", show_alert=True)
+            return
+        if batch.get("createdBy") != update.effective_user.id:
+            await query.answer("Only the person who asked for these words can pick them",
+                               show_alert=True)
+            return
+        if batch.get("status") != "pending":
+            await query.answer("Already done")
+            return
+        if kind == "t" and idx.isdigit():
+            i = int(idx)
+            dropped = set(batch.get("excluded", []))
+            await asyncio.to_thread(store.set_excluded, batch_id, i, i not in dropped)
+            batch["excluded"] = list(dropped ^ {i})
+            await show(*review_view(batch_id, batch))
+        elif kind == "p":
+            claimed, added = await asyncio.to_thread(store.publish_batch, batch_id)
+            if not claimed:
+                await query.answer("Already done")
+                return
+            category = batch.get("categoryName", "")
+            if not added:
+                await show("Nothing was added (you dropped every word, or they're already "
+                           "in the game).", kb([[HOME_BTN]]))
+                return
+            await show(*published_view(batch_id, category, added))
+            if update.effective_user.id != OWNER:  # owner's copy: count only, no words
+                await ctx.bot.send_message(
+                    OWNER, notify.batch_text(category, len(added), display_name(update.effective_user)),
+                    parse_mode="HTML",
+                    reply_markup=InlineKeyboardMarkup.de_json(notify.batch_keyboard(batch_id), ctx.bot))
+        elif kind == "d":
+            await asyncio.to_thread(store.discard_batch, batch_id)
+            await show("🗑 Discarded. Nothing was added to the game.", kb([[HOME_BTN]]))
+        else:
+            await query.answer()
 
     elif kind == "u":  # undo a batch
         batch = await asyncio.to_thread(store.get_batch, arg)

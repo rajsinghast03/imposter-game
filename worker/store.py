@@ -5,7 +5,9 @@ Data layout (see the game's src/lib/categoriesRepo.ts, which reads it):
                           aiEntries[] (ours: {word, hint, addedAt, batchId}),
                           source='ai' on categories the bot created
   wordBatches/{batchId}   categoryId, categoryName, words[], createdAt, undone,
-                          createdBy (Telegram id, None = command line), createdByName
+                          createdBy (Telegram id, None = command line), createdByName,
+                          status: 'pending' (waiting for the adder to pick words;
+                          excluded[] = indexes they dropped) -> 'published' | 'discarded'
   botUsers/{telegramId}   name, username, role ('friend' | 'pending' | 'blocked')
 """
 import secrets
@@ -49,7 +51,8 @@ def find_category(query: str) -> tuple[str, dict] | None:
 
 
 def append_entries(category_id: str, entries: list[dict],
-                   created_by: int | None = None, created_by_name: str = "") -> tuple[str, list[dict]]:
+                   created_by: int | None = None, created_by_name: str = "",
+                   batch_id: str | None = None) -> tuple[str, list[dict]]:
     """Appends entries to aiEntries in a transaction and records a batch.
 
     Re-checks duplicates inside the transaction (another run may have added
@@ -58,7 +61,7 @@ def append_entries(category_id: str, entries: list[dict],
     """
     db = config.db()
     ref = db.collection("categories").document(category_id)
-    batch_id = secrets.token_hex(4)
+    batch_id = batch_id or secrets.token_hex(4)
     added: list[dict] = []
 
     @firestore.transactional
@@ -86,8 +89,71 @@ def append_entries(category_id: str, entries: list[dict],
             "undone": False,
             "createdBy": created_by,  # Telegram user id; None when run from the command line
             "createdByName": created_by_name,
+            "status": "published",
         })
     return batch_id, added
+
+
+# ---- Review flow: generate -> pending batch -> adder picks words -> publish ----
+
+def create_pending_batch(category_id: str, entries: list[dict],
+                         created_by: int | None, created_by_name: str) -> str:
+    """Saves generated words for review. Nothing is in the game yet."""
+    batch_id = secrets.token_hex(4)
+    config.db().collection("wordBatches").document(batch_id).set({
+        "categoryId": category_id,
+        "categoryName": (get_category(category_id) or {}).get("name", category_id),
+        "words": [{"word": e["word"], "hint": e["hint"]} for e in entries],
+        "createdAt": _now(),
+        "undone": False,
+        "createdBy": created_by,
+        "createdByName": created_by_name,
+        "status": "pending",
+        "excluded": [],
+    })
+    return batch_id
+
+
+def set_excluded(batch_id: str, index: int, excluded: bool) -> None:
+    op = firestore.ArrayUnion if excluded else firestore.ArrayRemove
+    config.db().collection("wordBatches").document(batch_id).update({"excluded": op([index])})
+
+
+def _claim_pending(batch_id: str, new_status: str) -> dict | None:
+    """Atomically moves a pending batch to new_status. Returns the batch, or None
+    if it wasn't pending (already published/discarded, e.g. a double tap)."""
+    db = config.db()
+    ref = db.collection("wordBatches").document(batch_id)
+
+    @firestore.transactional
+    def txn(transaction):
+        snap = ref.get(transaction=transaction)
+        if not snap.exists or snap.to_dict().get("status") != "pending":
+            return None
+        transaction.update(ref, {"status": new_status})
+        return snap.to_dict()
+
+    return txn(db.transaction())
+
+
+def publish_batch(batch_id: str) -> tuple[dict | None, list[dict]]:
+    """Adds the words the adder kept to the game. Returns (batch, words added)."""
+    batch = _claim_pending(batch_id, "publishing")
+    if not batch:
+        return None, []
+    dropped = set(batch.get("excluded", []))
+    chosen = [w for i, w in enumerate(batch["words"]) if i not in dropped]
+    added: list[dict] = []
+    if chosen:
+        _, added = append_entries(batch["categoryId"], chosen, batch.get("createdBy"),
+                                  batch.get("createdByName", ""), batch_id=batch_id)
+    if not added:
+        config.db().collection("wordBatches").document(batch_id).update({"status": "discarded"})
+    return batch, added
+
+
+def discard_batch(batch_id: str) -> bool:
+    return _claim_pending(batch_id, "discarded") is not None
 
 
 def remove_words(category_id: str, words: set[str]) -> int:

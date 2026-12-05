@@ -21,8 +21,12 @@ EXTRA_FACTOR = 2  # ask for 2x what we need; validation + difficulty judge rejec
 
 def generate_for(category_id: str, doc: dict, n: int, dry_run: bool = False,
                  send: bool = True, created_by: int | None = None,
-                 created_by_name: str = "", chat_id: int | None = None) -> dict:
+                 created_by_name: str = "", chat_id: int | None = None,
+                 review: bool = False) -> dict:
     """Runs one batch for one category. Returns a small report dict.
+
+    review=True (the bot): save the words as a pending batch for the adder to
+    pick from; nothing goes live until they tap Add. review=False: publish now.
 
     created_by/created_by_name: Telegram user who asked (None = run from the command line).
     chat_id: where to send the batch message (None = the owner).
@@ -44,6 +48,10 @@ def generate_for(category_id: str, doc: dict, n: int, dry_run: bool = False,
 
     report = {"category": name, "accepted": accepted, "rejected": rejected, "batch": None}
     if dry_run or not accepted:
+        return report
+
+    if review:
+        report["batch"] = store.create_pending_batch(category_id, accepted, created_by, created_by_name)
         return report
 
     batch_id, added = store.append_entries(category_id, accepted, created_by, created_by_name)

@@ -14,8 +14,11 @@ demand from the Telegram bot (no scheduled runs). Runs on a VM:
 - **`bot.py`** is a Telegram bot (always running, systemd). It's button-driven:
   `/start` → **➕ Add words** → pick a category → pick 5/10/20, or
   **🆕 New category** → send a name → pick an icon (fills it with 30 words).
-  Messages **never show words or hints** (the people using the bot play the game
-  too), only "✅ 10 new words added to Foods" with an **↩️ Undo** button.
+  **Hints are never shown** (the people using the bot play the game too). The
+  person who asked sees the new **words** as buttons: tap to drop ❌ / keep ✅,
+  then **➕ Add**. Nothing is in the game until then. Everyone else (including
+  the owner's copy of a friend's batch) only sees "✅ 8 new words added to Foods"
+  with an **↩️ Undo** button.
 
 ## Friends
 
