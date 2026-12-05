@@ -4,8 +4,11 @@ Keeps the game's categories growing so words don't repeat. Runs on a VM:
 
 - **`generate.py`** runs on cron once a day. For each category it asks an AI model
   for new words + imposter hints, filters them through `validate.py` (removes
-  duplicates/near-duplicates, hints that give the word away, profanity), then
-  appends them to `categories/{id}.aiEntries` in Firestore. The game picks them
+  duplicates/near-duplicates, hints that give the word away, profanity), then a
+  second AI call **judges hint difficulty**: it lists every word in the category a
+  hint could fit, and only **medium** hints are kept (fits its own word + at least
+  2 others; fits only itself = too easy, doesn't fit it = too hard). Survivors are
+  appended to `categories/{id}.aiEntries` in Firestore. The game picks them
   up on the next load; nothing needs redeploying.
 - **`bot.py`** is a Telegram bot (always running, systemd). After every batch it
   sends you the new words with **↩️ Undo batch** and **❌ per-word** buttons.

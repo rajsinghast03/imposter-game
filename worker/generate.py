@@ -16,7 +16,7 @@ import validate
 
 log = logging.getLogger("generate")
 
-EXTRA = 5  # ask for a few more than needed; some will fail validation
+EXTRA_FACTOR = 2  # ask for 2x what we need; validation + difficulty judge reject some
 
 
 def generate_for(category_id: str, doc: dict, n: int, dry_run: bool = False,
@@ -27,9 +27,13 @@ def generate_for(category_id: str, doc: dict, n: int, dry_run: bool = False,
     words = [e["word"] for e in existing]
     examples = random.sample(existing, min(15, len(existing)))
 
-    candidates = ai.generate_entries(name, examples, words, n + EXTRA)
+    candidates = ai.generate_entries(name, examples, words, n * EXTRA_FACTOR)
     accepted, rejected = validate.filter_entries(candidates, words)
-    accepted = accepted[:n]
+
+    # Difficulty: drop hints that only fit their own word (too easy) or don't fit it.
+    verdicts = ai.judge_difficulty(name, words + [e["word"] for e in accepted], accepted)
+    rejected += list(verdicts.items())
+    accepted = [e for e in accepted if e["word"] not in verdicts][:n]
     for word, reason in rejected:
         log.info("  rejected %-30s %s", word, reason)
 
