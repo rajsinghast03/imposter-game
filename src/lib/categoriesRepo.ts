@@ -37,7 +37,10 @@ export async function listOfficialCategories(): Promise<Category[]> {
         ...aiEntries.map(({ word, hint }) => ({ word, hint })),
       ],
     } as Category;
-  });
+  })
+    // A round needs two different words (crew word + imposter decoy), so hide
+    // categories emptied from the Telegram bot's Manage screen.
+    .filter((c) => c.entries.length >= 2);
 }
 
 export async function listMyCustomCategories(uid: string): Promise<Category[]> {

@@ -31,8 +31,15 @@ you get **✅ Allow / ⛔ Deny**. Approved friends are stored in Firestore
 | Add words / new category / stats | ✅ (up to 40 at a time) | ✅ (up to 20) |
 | Undo a batch | any batch | only their own |
 | `/friends`, `/remove <word>` | ✅ | — |
+| 🗂 **Manage words** (`/manage`): see and delete any word or category | ✅ | — |
 
 You get a copy of every batch a friend adds, with your own Undo button.
+
+**🗂 Manage words** shows every word (hand-written and 🤖 AI-added, no hints) so you
+can select and delete them, clear a category's AI or all words, or delete a whole
+category. Deletes ask for confirmation and can't be undone. The game hides any
+category with fewer than 2 words. Hand-written words and categories come from
+`src/game/seed-data.ts`, so `npm run seed` would bring deleted ones back.
 
 Hand-written words stay in `src/game/seed-data.ts` (`entries`); AI words live
 in `aiEntries`. `npm run seed` never touches `aiEntries` or AI-created categories.

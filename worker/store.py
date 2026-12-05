@@ -220,6 +220,44 @@ def create_ai_category(name: str, emoji: str) -> str:
     return cid
 
 
+# ---- Owner's Manage screen: delete anything ------------------------------------
+# Note: hand-written words/categories come from src/game/seed-data.ts, so running
+# `npm run seed` again would bring deleted ones back.
+
+def delete_words(category_id: str, words: set[str]) -> int:
+    """Deletes words (case-insensitive) from both entries and aiEntries."""
+    db = config.db()
+    ref = db.collection("categories").document(category_id)
+    lowered = {w.lower() for w in words}
+    removed = 0
+
+    @firestore.transactional
+    def txn(transaction):
+        nonlocal removed
+        doc = ref.get(transaction=transaction).to_dict() or {}
+        hand = [e for e in doc.get("entries", []) if e["word"].lower() not in lowered]
+        ai_ = [e for e in doc.get("aiEntries", []) if e["word"].lower() not in lowered]
+        removed = len(doc.get("entries", [])) + len(doc.get("aiEntries", [])) - len(hand) - len(ai_)
+        if removed:
+            transaction.update(ref, {"entries": hand, "aiEntries": ai_})
+
+    txn(db.transaction())
+    return removed
+
+
+def clear_words(category_id: str, ai_only: bool) -> int:
+    """Empties aiEntries (ai_only) or both lists. Returns how many were deleted."""
+    ref = config.db().collection("categories").document(category_id)
+    doc = ref.get().to_dict() or {}
+    n = len(doc.get("aiEntries", [])) + (0 if ai_only else len(doc.get("entries", [])))
+    ref.update({"aiEntries": []} if ai_only else {"aiEntries": [], "entries": []})
+    return n
+
+
+def delete_category(category_id: str) -> None:
+    config.db().collection("categories").document(category_id).delete()
+
+
 # ---- Bot users (friends) -----------------------------------------------------
 # botUsers/{telegramId}: name, username, role ('friend' | 'pending' | 'blocked'), at.
 # The owner comes from TELEGRAM_OWNER_ID and is never stored here.

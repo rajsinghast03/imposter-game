@@ -85,7 +85,8 @@ async def home_screen(role: str, first_name: str) -> tuple[str, InlineKeyboardMa
         [Btn("📊 Stats", callback_data="m:stats"), Btn("❓ Help", callback_data="m:help")],
     ]
     if role == "owner":
-        rows.append([Btn("👥 Friends", callback_data="m:friends")])
+        rows.append([Btn("🗂 Manage words", callback_data="x:list"),
+                     Btn("👥 Friends", callback_data="m:friends")])
     return text, kb(rows)
 
 
@@ -111,6 +112,7 @@ def help_text(role: str) -> str:
         lines += [
             "",
             "<b>Owner only</b>",
+            "/manage — see and delete any word or category",
             "/friends — who can use the bot",
             "/remove <code>word</code> — delete one AI word everywhere",
         ]
@@ -167,6 +169,140 @@ async def friends_screen() -> tuple[str, InlineKeyboardMarkup]:
     return "\n".join(lines), kb(rows)
 
 
+# ---- Manage (owner only): see and delete any word or category -----------------
+
+PAGE = 20  # word buttons per page
+
+
+def words(n: int) -> str:
+    return f"{n} word{'s' if n != 1 else ''}"
+WHAT = {"ai": "all AI-added words", "all": "ALL words", "cat": "the whole category"}
+
+
+def all_entries(doc: dict) -> list[tuple[str, bool]]:
+    """(word, is_ai) for every word in a category, hand-written first."""
+    return ([(e["word"], False) for e in doc.get("entries", [])]
+            + [(e["word"], True) for e in doc.get("aiEntries", [])])
+
+
+def cat_title(cid: str, doc: dict) -> str:
+    return html.escape(f"{doc.get('emoji', '')} {doc.get('name', cid)}".strip())
+
+
+async def manage_list_view() -> tuple[str, InlineKeyboardMarkup]:
+    cats = await asyncio.to_thread(store.list_categories)
+    buttons = [
+        Btn(f"{doc.get('emoji', '')} {doc.get('name', cid)} ({len(all_entries(doc))})".strip(),
+            callback_data=f"x:cat:{cid}")
+        for cid, doc in sorted(cats.items(), key=lambda kv: kv[1].get("name", kv[0]).lower())
+    ]
+    rows = [buttons[i:i + 2] for i in range(0, len(buttons), 2)] + [[HOME_BTN]]
+    return "🗂 <b>Manage words</b>\nPick a category to see or delete its words.", kb(rows)
+
+
+def manage_cat_view(cid: str, doc: dict) -> tuple[str, InlineKeyboardMarkup]:
+    hand, ai_n = len(doc.get("entries", [])), len(doc.get("aiEntries", []))
+    text = (f"🗂 <b>{cat_title(cid, doc)}</b>\n"
+            f"{hand} hand-written + {ai_n} AI-added = <b>{hand + ai_n}</b> words")
+    if hand + ai_n < 2:
+        text += "\n⚠️ Hidden in the game (needs at least 2 words)."
+    rows = [[Btn("👀 See & delete words", callback_data=f"x:words:{cid}:0")],
+            [Btn("🧹 Delete AI words", callback_data=f"x:ask:ai:{cid}"),
+             Btn("🧹 Delete all words", callback_data=f"x:ask:all:{cid}")],
+            [Btn("❌ Delete category", callback_data=f"x:ask:cat:{cid}")],
+            [Btn("⬅️ Back", callback_data="x:list"), HOME_BTN]]
+    return text, kb(rows)
+
+
+def manage_words_view(cid: str, doc: dict, page: int, marked: set[str]) -> tuple[str, InlineKeyboardMarkup]:
+    entries = all_entries(doc)
+    pages = max(1, -(-len(entries) // PAGE))
+    page = max(0, min(page, pages - 1))
+    start = page * PAGE
+    buttons = [
+        Btn(("🗑 " if w in marked else ("🤖 " if is_ai else "")) + w,
+            callback_data=f"x:mark:{cid}:{i}:{page}")
+        for i, (w, is_ai) in enumerate(entries[start:start + PAGE], start)
+    ]
+    rows = [buttons[i:i + 2] for i in range(0, len(buttons), 2)]
+    if pages > 1:
+        rows.append([Btn("◀️", callback_data=f"x:words:{cid}:{(page - 1) % pages}"),
+                     Btn(f"{page + 1}/{pages}", callback_data="x:noop"),
+                     Btn("▶️", callback_data=f"x:words:{cid}:{(page + 1) % pages}")])
+    if marked:
+        rows.append([Btn(f"🗑 Delete {len(marked)} selected", callback_data=f"x:del:{cid}"),
+                     Btn("Clear selection", callback_data=f"x:clear:{cid}:{page}")])
+    rows.append([Btn("⬅️ Back", callback_data=f"x:cat:{cid}")])
+    text = (f"👀 <b>{cat_title(cid, doc)}</b>: {len(entries)} words (🤖 = AI-added)\n"
+            "Tap words to select them, then tap <b>Delete</b>.")
+    return text, kb(rows)
+
+
+async def on_manage(update: Update, ctx: ContextTypes.DEFAULT_TYPE, arg: str, show) -> None:
+    parts = arg.split(":")
+    action, cid = parts[0], (parts[1] if len(parts) > 1 else "")
+    marked_by_cat: dict[str, set[str]] = ctx.user_data.setdefault("marked", {})
+
+    if action == "list":
+        await show(*await manage_list_view())
+        return
+    if action == "noop":
+        await update.callback_query.answer()
+        return
+    if action in ("ask", "yes"):  # x:ask:<what>:<cid> / x:yes:<what>:<cid>
+        what, cid = parts[1], parts[2]
+    doc = await asyncio.to_thread(store.get_category, cid)
+    if doc is None:
+        text, markup = await manage_list_view()
+        await show("That category is gone.\n\n" + text, markup)
+        return
+    marked = marked_by_cat.setdefault(cid, set())
+
+    if action == "cat":
+        marked.clear()
+        await show(*manage_cat_view(cid, doc))
+    elif action == "words":
+        await show(*manage_words_view(cid, doc, int(parts[2]), marked))
+    elif action == "mark":
+        entries, i = all_entries(doc), int(parts[2])
+        if i < len(entries):
+            marked.symmetric_difference_update({entries[i][0]})
+        await show(*manage_words_view(cid, doc, int(parts[3]), marked))
+    elif action == "clear":
+        marked.clear()
+        await show(*manage_words_view(cid, doc, int(parts[2]), marked))
+    elif action == "del":
+        n = await asyncio.to_thread(store.delete_words, cid, set(marked))
+        marked.clear()
+        doc = await asyncio.to_thread(store.get_category, cid) or {}
+        text, markup = manage_words_view(cid, doc, 0, marked)
+        await show(f"🗑 Deleted {words(n)}.\n\n" + text, markup)
+    elif action == "ask":
+        count = {"ai": len(doc.get("aiEntries", [])), "all": len(all_entries(doc))}.get(what)
+        detail = f" ({words(count)})" if count is not None else f" and its {words(len(all_entries(doc)))}"
+        await show(f"⚠️ Delete {WHAT[what]} in <b>{cat_title(cid, doc)}</b>{detail}?\n"
+                   "This can't be undone.",
+                   kb([[Btn("Yes, delete", callback_data=f"x:yes:{what}:{cid}"),
+                        Btn("Cancel", callback_data=f"x:cat:{cid}")]]))
+    elif action == "yes":
+        if what == "cat":
+            await asyncio.to_thread(store.delete_category, cid)
+            text, markup = await manage_list_view()
+            await show(f"❌ Deleted <b>{cat_title(cid, doc)}</b>.\n\n" + text, markup)
+            return
+        n = await asyncio.to_thread(store.clear_words, cid, what == "ai")
+        doc = await asyncio.to_thread(store.get_category, cid) or {}
+        text, markup = manage_cat_view(cid, doc)
+        await show(f"🧹 Deleted {words(n)}.\n\n" + text, markup)
+    else:
+        await update.callback_query.answer()
+
+
+async def manage_cmd(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
+    text, markup = await manage_list_view()
+    await update.message.reply_text(text, parse_mode="HTML", reply_markup=markup)
+
+
 # ---- Command menus ("/" list in Telegram) --------------------------------------
 
 FRIEND_COMMANDS = [
@@ -178,6 +314,7 @@ FRIEND_COMMANDS = [
     ("cancel", "Stop what you're doing"),
 ]
 OWNER_COMMANDS = FRIEND_COMMANDS + [
+    ("manage", "See and delete words and categories"),
     ("friends", "Who can use the bot"),
     ("remove", "Delete an AI word: /remove <word>"),
 ]
@@ -605,6 +742,9 @@ async def on_button(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         by = "" if update.effective_user.id == batch.get("createdBy") else display_name(update.effective_user)
         await show(notify.undone_text(batch.get("categoryName", ""), removed, by), kb([[HOME_BTN]]))
 
+    elif kind == "x" and owner:
+        await on_manage(update, ctx, arg, show)
+
     elif kind in ("ok", "no", "kick") and owner and arg.isdigit():
         await decide_access(update, ctx, kind, int(arg))
 
@@ -625,7 +765,7 @@ def main() -> None:
                      ("stats", stats_cmd), ("add", add_cmd), ("generate", add_cmd),
                      ("newcat", newcat_cmd), ("cancel", cancel_cmd)]:
         app.add_handler(CommandHandler(name, fn))
-    for name, fn in [("friends", friends_cmd), ("remove", remove_cmd)]:
+    for name, fn in [("friends", friends_cmd), ("remove", remove_cmd), ("manage", manage_cmd)]:
         app.add_handler(CommandHandler(name, fn, filters=only_owner))
     app.add_handler(CallbackQueryHandler(on_button))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND & filters.ChatType.PRIVATE, on_text))
