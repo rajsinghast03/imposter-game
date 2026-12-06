@@ -1,5 +1,6 @@
 import type { Timestamp } from 'firebase/firestore';
 import type { Role } from '../game/types';
+import type { MusicSource } from '../lib/music';
 
 export type RoomStatus = 'lobby' | 'clues' | 'voting' | 'results';
 
@@ -37,6 +38,18 @@ export interface RoomResult {
   revealedAt?: Timestamp; // server time of the reveal; drives the synced reveal animation
 }
 
+/**
+ * rooms/{code}.music — the host's synced background music. Everyone reads it;
+ * only the host writes it (see roomRepo.setRoomMusic). `startedAt` is the
+ * server-clock moment playback began, so late joiners start in the right place.
+ */
+export interface RoomMusic extends MusicSource {
+  startedAt: Timestamp;
+  seq: number; // +1 per pick; identifies THIS pick (startedAt jitters between snapshots)
+  byId: string; // who picked it (the host)
+  byName: string;
+}
+
 export interface Room {
   code: string;
   hostUid: string;
@@ -50,6 +63,7 @@ export interface Room {
   settings: OnlineSettings;
   gameNo: number;
   result: RoomResult | null;
+  music?: RoomMusic | null; // synced room music (host-controlled), or null when stopped
   createdAt: number;
   expiresAt: Timestamp; // enable a Firestore TTL policy on this field to auto-clean rooms
 }
@@ -132,4 +146,35 @@ export function tallyVotes(room: Room): { tally: Record<string, number>; accused
     else if (n === best) leaders.push(uid);
   }
   return { tally, accusedUid: leaders.length === 1 ? leaders[0] : null };
+}
+
+// ---------------------------------------------------------------- synced room music
+
+/** Stable identity of one music pick (seq, not startedAt — estimates jitter). */
+export function musicKey(music: RoomMusic): string {
+  return `${music.seq}:${music.embedUrl}`;
+}
+
+/** How many seconds into the pick we are right now (never negative). */
+export function musicElapsedSeconds(music: RoomMusic): number {
+  try {
+    return Math.max(0, (Date.now() - music.startedAt.toMillis()) / 1000);
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * The source a player joining RIGHT NOW should load. YouTube embeds accept a
+ * `start` offset so joiners line up with everyone else; Spotify embeds have no
+ * start-time parameter, so those just begin at zero.
+ */
+export function joinableMusicSource(music: RoomMusic): MusicSource {
+  const elapsed = musicElapsedSeconds(music);
+  if (music.kind === 'youtube' && elapsed > 3) {
+    const url = new URL(music.embedUrl);
+    url.searchParams.set('start', String(Math.floor(elapsed)));
+    return { kind: 'youtube', label: music.label, embedUrl: url.toString() };
+  }
+  return { kind: music.kind, label: music.label, embedUrl: music.embedUrl };
 }

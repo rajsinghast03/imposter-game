@@ -11,6 +11,28 @@ Currently, two official plugins are available:
 
 The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
 
+## Background music & in-app search
+
+The floating 🎵 player plays free radio presets, game-night mixes and pasted
+YouTube/Spotify links — and in online rooms the host's pick is synced so
+everyone hears the same track (players get a join card that starts the video
+at the right spot).
+
+**Optional: in-app YouTube search.** Without a key everything above still
+works; searching from inside the panel needs a free YouTube Data API key (once):
+
+1. console.cloud.google.com → new project → "APIs & Services" → enable **YouTube Data API v3**.
+2. "Credentials" → **Create credentials → API key**.
+3. Restrict it: Application restrictions → **HTTP referrers** → add your Vercel
+   domain (e.g. `https://imposter-game.vercel.app`) and `http://localhost:5173`.
+4. Put the key in `.env.local` (dev) and the Vercel project env vars (prod):
+   ```
+   VITE_YOUTUBE_API_KEY=AIza…
+   ```
+
+The free tier allows 10,000 units/day; a search costs 100 → ~100 searches/day.
+Never commit the key — `.env.local` is gitignored.
+
 ## Expanding the ESLint configuration
 
 If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:

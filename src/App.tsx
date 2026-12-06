@@ -11,6 +11,7 @@ import { CategoriesScreen } from './screens/CategoriesScreen';
 import { OnlineHomeScreen } from './screens/OnlineHomeScreen';
 import { RoomScreen } from './screens/RoomScreen';
 import { OFFLINE } from './lib/firebase';
+import { MusicPlayer } from './components/MusicPlayer';
 
 function App() {
   const { user, signInWithGoogle, signInAnonymously } = useAuth();
@@ -36,6 +37,8 @@ function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       )}
+      {/* Outside <Routes> so music keeps playing across screens. Room-sync needs the uid. */}
+      {user && <MusicPlayer uid={user.uid} />}
     </AuthGate>
   );
 }
