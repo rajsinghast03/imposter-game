@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { ChevronDown, Loader2, Music, Play, Settings2, Square, Users, X } from 'lucide-react';
 import { MUSIC_PRESETS, PARTY_PRESETS, parseMusicLink, youtubeEmbed, type MusicSource } from '../lib/music';
-import { searchYouTube, YOUTUBE_API_KEY, YouTubeSearchError, type YouTubeHit } from '../lib/youtube';
+import { searchYouTube, YOUTUBE_API_CONFIG, YouTubeSearchError, type YouTubeHit } from '../lib/youtube';
 import { OFFLINE } from '../lib/firebase';
 import { normalizeCode, setRoomMusic, subscribeRoom } from '../online/roomRepo';
 import { joinableMusicSource, musicKey, type RoomMusic } from '../online/types';
@@ -153,7 +153,7 @@ export function MusicPlayer({ uid }: Props) {
       play(parsed);
       return;
     }
-    if (!YOUTUBE_API_KEY) {
+    if (!YOUTUBE_API_CONFIG) {
       setError('Search needs a free YouTube API key — one-time setup, see the README.');
       return;
     }

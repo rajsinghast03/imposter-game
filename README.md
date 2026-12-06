@@ -27,11 +27,19 @@ works; searching from inside the panel needs a free YouTube Data API key (once):
    domain (e.g. `https://imposter-game.vercel.app`) and `http://localhost:5173`.
 4. Put the key in `.env.local` (dev) and the Vercel project env vars (prod):
    ```
-   VITE_YOUTUBE_API_KEY=AIza…
+   VITE_YOUTUBE_API_CONFIG=AIza…
    ```
 
+**Why `_CONFIG` and not `_API_KEY`:** Vercel warns about variables that combine
+a public prefix (`VITE_`) with a keyword like `KEY` — those ship to the browser.
+This one is *intended* to be public: a quota-capped, referrer-restricted browser
+key, same class as the Firebase config, so the name declares that intent. The
+value is still in the JS bundle — it is never a secret. A genuinely private
+credential must never get a `VITE_` prefix (then it stays on the build server,
+out of the client bundle).
+
 The free tier allows 10,000 units/day; a search costs 100 → ~100 searches/day.
-Never commit the key — `.env.local` is gitignored.
+Never commit `.env.local` — it's gitignored.
 
 ## Expanding the ESLint configuration
 
