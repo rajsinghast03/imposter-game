@@ -37,8 +37,8 @@ function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       )}
-      {/* Outside <Routes> so music keeps playing across screens. */}
-      {user && <MusicPlayer />}
+      {/* Outside <Routes> so music keeps playing across screens. Room-sync needs the uid. */}
+      {user && <MusicPlayer uid={user.uid} />}
     </AuthGate>
   );
 }

@@ -1,5 +1,6 @@
-// Background music: turns a pasted YouTube / Spotify link into an embeddable
-// player URL. Both embeds are free; nothing here needs an API key.
+// Background music, three sources: radio presets, game-night presets, and any
+// pasted YouTube / Spotify link. Playing never needs an API key; only
+// *searching* YouTube (lib/youtube.ts) uses an optional free key.
 //   YouTube: any video, live stream, Short, playlist or music.youtube.com link.
 //   Spotify: track / album / playlist / episode / show. Full songs play if the
 //            listener is logged in to Spotify in this browser, else 30s previews.
@@ -23,9 +24,25 @@ export const MUSIC_PRESETS: MusicSource[] = [
   { kind: 'youtube', label: '🌆 Synthwave radio', embedUrl: youtubeEmbed('4xDzrJKXOOY') },
 ];
 
-function youtubeEmbed(videoId: string | null, listId?: string | null): string {
+/**
+ * Game-night presets — long non-stop mixes, verified with YouTube's oembed
+ * endpoint (public + embeddable) in Dec 2026. If one shows "Video unavailable",
+ * replace the id: it's the 11-char code in youtube.com/watch?v=… of any other
+ * long mix (prefer official label channels; they don't vanish via strikes).
+ */
+export const PARTY_PRESETS: MusicSource[] = [
+  // T-Series — "Best Of Bollywood Dance Hits" jukebox
+  { kind: 'youtube', label: '🎉 Bollywood dance hits', embedUrl: youtubeEmbed('I0b88L53Gbg') },
+  // Zee Music Company — "Bollywood Party Mix — 3 hours nonstop, 50 songs"
+  { kind: 'youtube', label: '🪩 Bollywood party · 3h', embedUrl: youtubeEmbed('EK8NG9Du_cQ') },
+  // DJ Arjun — "Best Punjabi Hits" (Diljit, AP Dhillon, Karan Aujla, Honey Singh)
+  { kind: 'youtube', label: '🎧 Punjabi party mix', embedUrl: youtubeEmbed('6HtH4tXBC1k') },
+];
+
+export function youtubeEmbed(videoId: string | null, listId?: string | null, startSeconds?: number): string {
   const params = new URLSearchParams({ autoplay: '1', rel: '0', playsinline: '1' });
   if (listId) params.set('list', listId);
+  if (startSeconds && startSeconds > 0) params.set('start', String(Math.floor(startSeconds)));
   if (videoId && !listId) {
     params.set('loop', '1');
     params.set('playlist', videoId); // YouTube needs this for a single video to loop

@@ -13,6 +13,7 @@ import {
 import { db } from '../lib/firebase';
 import { deal, randomPickIndices } from '../game/dealer';
 import type { Category } from '../game/types';
+import type { MusicSource } from '../lib/music';
 import {
   type Room,
   type RoomAnswer,
@@ -135,6 +136,23 @@ export async function kickPlayer(code: string, uid: string): Promise<void> {
 /** Host only. */
 export async function updateRoomSettings(code: string, settings: OnlineSettings): Promise<void> {
   await updateDoc(roomRef(code), { settings });
+}
+
+/**
+ * Host only: set the synced room music, or null to stop it for everyone.
+ * `seq` must bump on every pick so clients can tell picks apart reliably.
+ */
+export async function setRoomMusic(
+  code: string,
+  hostUid: string,
+  hostName: string,
+  seq: number,
+  source: MusicSource | null,
+): Promise<void> {
+  const music = source
+    ? { ...source, startedAt: serverTimestamp(), seq, byId: hostUid, byName: hostName || 'Host' }
+    : null;
+  await updateDoc(roomRef(code), { music });
 }
 
 // ---------------------------------------------------------------- game
